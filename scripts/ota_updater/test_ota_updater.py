@@ -275,6 +275,106 @@ def test_reboot_readiness_then_matching_checksum_succeeds() -> None:
     assert updater._success
 
 
+@pytest.mark.parametrize("status_received", [False, True])
+@pytest.mark.parametrize("checksum_first", [False, True])
+def test_update_requires_both_new_checksum_and_ready(
+    *, status_received: bool, checksum_first: bool
+) -> None:
+    updater = _make_updater()
+    updater._client = _fake_client(_FakeClient())
+    updater._handle_device_ready(updater._state_topic, "ready")
+    updater._published = True
+    if status_received:
+        updater._handle_status("200")
+    updater._handle_device_ready(updater._state_topic, "init")
+    if checksum_first:
+        updater._handle_checksum(updater.firmware_md5.upper())
+        assert not updater._done.is_set()
+        updater._handle_device_ready(updater._state_topic, "ready")
+    else:
+        updater._handle_device_ready(updater._state_topic, "ready")
+        assert not updater._done.is_set()
+        updater._handle_checksum(updater.firmware_md5)
+    assert updater._done.is_set()
+    assert updater._success
+
+
+def test_retained_legacy_ready_does_not_complete_current_boot() -> None:
+    updater = _make_updater()
+    client = _fake_client(_FakeClient())
+    updater._client = client
+    updater._handle_device_ready(updater._state_topic, "ready")
+    updater._published = True
+    replay = mqtt.MQTTMessage(topic=updater._online_topic.encode())
+    replay.payload = b"true"
+    replay.retain = True
+    updater._on_message(client, None, replay)
+    updater._handle_checksum(updater.firmware_md5)
+    assert not updater._done.is_set()
+    updater._handle_device_ready(updater._state_topic, "ready")
+    assert updater._success
+
+
+def test_reconnect_during_upload_waits_for_current_boot() -> None:
+    updater = _make_updater()
+    client = _fake_client(_FakeClient())
+    updater._client = client
+    updater._published = True
+    updater._handle_status("200")
+    updater._on_disconnect(client, None, 1)
+    updater._on_connect(client, None, {}, 0)
+    updater._handle_device_ready(updater._state_topic, "ready", retained=True)
+    updater._handle_checksum("0" * ota_updater.MD5_HEX_LENGTH, retained=True)
+    assert not updater._done.is_set()
+    updater._handle_device_ready(updater._state_topic, "init")
+    updater._handle_device_ready(updater._online_topic, "true", retained=True)
+    updater._handle_checksum(updater.firmware_md5)
+    assert not updater._done.is_set()
+    updater._handle_device_ready(updater._state_topic, "ready")
+    assert updater._success
+
+
+def test_legacy_online_can_verify_without_state_topic() -> None:
+    updater = _make_updater()
+    updater._client = _fake_client(_FakeClient())
+    updater._published = True
+    updater._handle_checksum(updater.firmware_md5)
+    updater._handle_device_ready(updater._online_topic, "true")
+    assert updater._success
+
+
+def test_wrong_live_checksum_after_ready_and_completed_upload_fails() -> None:
+    updater = _make_updater()
+    updater._client = _fake_client(_FakeClient())
+    updater._published = True
+    updater._handle_status("200")
+    updater._handle_device_ready(updater._state_topic, "ready")
+    updater._handle_checksum("0" * ota_updater.MD5_HEX_LENGTH)
+    assert updater._done.is_set()
+    assert not updater._success
+
+
+def test_new_init_invalidates_ready_and_already_current_skips_upload() -> None:
+    updater = _make_updater()
+    client = _FakeClient()
+    updater._client = _fake_client(client)
+    updater._handle_device_ready(updater._state_topic, "ready")
+    updater._handle_checksum(updater.firmware_md5)
+    assert updater._success
+    assert not client.published
+
+    updater = _make_updater()
+    updater._client = _fake_client(client)
+    updater._published = True
+    updater._handle_status("200")
+    updater._handle_device_ready(updater._state_topic, "ready")
+    updater._handle_device_ready(updater._state_topic, "init")
+    updater._handle_checksum(updater.firmware_md5)
+    assert not updater._done.is_set()
+    updater._handle_device_ready(updater._state_topic, "ready")
+    assert updater._success
+
+
 def test_malformed_status_finishes_session_as_failure() -> None:
     updater = _make_updater()
     updater._published = True

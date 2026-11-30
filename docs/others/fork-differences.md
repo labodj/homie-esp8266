@@ -40,7 +40,7 @@ board = esp32dev
 framework = arduino
 lib_compat_mode = strict
 lib_deps =
-  labodj/homie-v5 @ ^4.1.3
+  labodj/homie-v5 @ ^4.1.4
 ```
 
 Dependency metadata has been updated so PlatformIO can resolve ESP8266 and ESP32
@@ -188,16 +188,17 @@ build_flags =
   -D HOMIE_MIGRATE_SPIFFS_TO_LITTLEFS=1
 ```
 
-The migration build first tries to mount LittleFS. If LittleFS cannot mount and
-SPIFFS still contains `/homie/config.json`, the firmware copies the small Homie
-state into RAM, formats/mounts LittleFS, and writes it back. Migrated files:
+Before the first migration boot, keep a separate backup of the configuration,
+credentials and any custom files. SPIFFS and LittleFS share a partition:
+interruption after formatting can require restoring this backup.
 
-- `/homie/config.json`
-- `/homie/NEXTMODE`, when present and small enough for the bounded buffer
-
-The UI bundle at `/homie/ui_bundle.gz` is intentionally not migrated because it
-can be too large to copy through RAM while both filesystems share the same flash
-area. Upload it again with `pio run --target uploadfs`.
+If LittleFS cannot mount, the migration build reads and validates the entire
+SPIFFS `/homie/config.json`, trying `/homie/config.bak` if necessary. It leaves
+SPIFFS untouched if neither file is usable. With a valid configuration in RAM,
+it formats LittleFS and verifies the restored bytes before reporting success.
+It also copies a complete, small `/homie/NEXTMODE` if present. Other files,
+including a custom UI, are omitted. The firmware already includes a setup page.
+For a custom deployment see [filesystem image recovery](../advanced-usage/ui-bundle.md#filesystem-image-recovery).
 
 After one successful boot with the migration firmware, OTA a normal LittleFS
 firmware without `HOMIE_MIGRATE_SPIFFS_TO_LITTLEFS`. That removes the SPIFFS

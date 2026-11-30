@@ -34,117 +34,11 @@ bool Config::_ensureFilesystemDirectories() {
 #endif
 }
 
-bool Config::_migrateSpiffsToLittleFs() {
-#if HOMIE_USE_LITTLEFS && HOMIE_MIGRATE_SPIFFS_TO_LITTLEFS
-  Interface::get().getLogger() << F("! ") << HOMIE_FS_NAME
-                               << F(" mount failed; checking for a SPIFFS configuration to migrate") << endl;
-
-  // Migration is opt-in; probing SPIFFS must never format an unreadable partition.
-#ifdef ESP8266
-  FSInfo spiffsInfo;
-  if (!SPIFFS.setConfig(SPIFFSConfig(false)) && !SPIFFS.info(spiffsInfo)) return false;
-#endif
-  if (!SPIFFS.begin()) {
-    Interface::get().getLogger() << F("! No mountable SPIFFS filesystem found for migration") << endl;
-    return false;
-  }
-
-  if (!SPIFFS.exists(CONFIG_FILE_PATH)) {
-    SPIFFS.end();
-    Interface::get().getLogger() << F("! SPIFFS migration skipped: ") << CONFIG_FILE_PATH << F(" not found") << endl;
-    return false;
-  }
-
-  File configFile = SPIFFS.open(CONFIG_FILE_PATH, "r");
-  if (!configFile) {
-    SPIFFS.end();
-    Interface::get().getLogger() << F("✖ SPIFFS migration failed: cannot open config file") << endl;
-    return false;
-  }
-
-  const size_t configSize = configFile.size();
-  if (configSize == 0 || configSize >= MAX_JSON_CONFIG_FILE_SIZE) {
-    configFile.close();
-    SPIFFS.end();
-    Interface::get().getLogger() << F("✖ SPIFFS migration failed: config file size is not supported") << endl;
-    return false;
-  }
-
-  char configBuffer[MAX_JSON_CONFIG_FILE_SIZE];
-  configFile.readBytes(configBuffer, configSize);
-  configFile.close();
-
-  // NEXTMODE is optional operational state. Copy it only when it fits in this
-  // bounded buffer; a malformed oversized file must not block config migration.
-  bool nextModePresent = false;
-  char nextModeBuffer[8];
-  size_t nextModeSize = 0;
-  File nextModeFile = SPIFFS.open(CONFIG_NEXT_BOOT_MODE_FILE_PATH, "r");
-  if (nextModeFile) {
-    nextModeSize = nextModeFile.size();
-    if (nextModeSize > 0 && nextModeSize < sizeof(nextModeBuffer)) {
-      nextModeFile.readBytes(nextModeBuffer, nextModeSize);
-      nextModePresent = true;
-    }
-    nextModeFile.close();
-  }
-
-  const bool uiBundlePresent = SPIFFS.exists(CONFIG_UI_BUNDLE_PATH);
-  SPIFFS.end();
-
-  // SPIFFS and LittleFS use the same flash partition in the migration image.
-  // Once LittleFS is formatted the old SPIFFS contents are gone, so only small,
-  // bounded files are copied through RAM.
-  if (!HOMIE_FS.format() || !_mountSelectedFilesystem(false)) {
-    Interface::get().getLogger() << F("✖ SPIFFS migration failed: cannot format or mount ") << HOMIE_FS_NAME << endl;
-    return false;
-  }
-  if (!_ensureFilesystemDirectories()) {
-    Interface::get().getLogger() << F("✖ SPIFFS migration failed: cannot prepare ") << HOMIE_FS_NAME << endl;
-    return false;
-  }
-
-  File migratedConfig = HOMIE_FS.open(CONFIG_FILE_PATH, "w");
-  if (!migratedConfig) {
-    Interface::get().getLogger() << F("✖ SPIFFS migration failed: cannot write config file") << endl;
-    return false;
-  }
-  const size_t configWritten = migratedConfig.write(reinterpret_cast<const uint8_t*>(configBuffer), configSize);
-  migratedConfig.close();
-  if (configWritten != configSize) {
-    Interface::get().getLogger() << F("✖ SPIFFS migration failed: config file was not fully written") << endl;
-    return false;
-  }
-
-  if (nextModePresent) {
-    File migratedNextMode = HOMIE_FS.open(CONFIG_NEXT_BOOT_MODE_FILE_PATH, "w");
-    if (migratedNextMode) {
-      const size_t nextModeWritten = migratedNextMode.write(reinterpret_cast<const uint8_t*>(nextModeBuffer), nextModeSize);
-      migratedNextMode.close();
-      if (nextModeWritten != nextModeSize) {
-        Interface::get().getLogger() << F("! SPIFFS migration skipped NEXTMODE: file was not fully written") << endl;
-      }
-    } else {
-      Interface::get().getLogger() << F("! SPIFFS migration skipped NEXTMODE: cannot write file") << endl;
-    }
-  }
-
-  Interface::get().getLogger() << F("✔ Migrated Homie configuration from SPIFFS to ") << HOMIE_FS_NAME << endl;
-  if (uiBundlePresent) {
-    // This warning is informational. The UI bundle is intentionally excluded
-    // from migration because it can be much larger than the bounded config copy.
-    Interface::get().getLogger() << F("! UI bundle was not migrated; upload it again to ") << HOMIE_FS_NAME << endl;
-  }
-  return true;
-#else
-  return false;
-#endif
-}
+#include "ConfigMigration.ipp"
 
 bool Config::load() {
   _valid = false;
   _recovered = false;
-  _recoveryFailed = false;
   if (!_filesystemBegin()) { return false; }
   const auto result = ConfigFile::load(HOMIE_FS, CONFIG_FILE_PATH, CONFIG_BACKUP_FILE_PATH,
                                        [this](const char* path) { return _loadFile(path); });

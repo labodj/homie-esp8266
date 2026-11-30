@@ -22,6 +22,16 @@ config-connection-test:
 	  "$$tmp/config-test"; \
 	done
 
+config-migration-test:
+	@test -f "$(ARDUINOJSON_DIR)/src/ArduinoJson.h"
+	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	$(CXX) -std=c++11 -O1 -g -Wall -Wextra -Werror \
+	  -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer \
+	  -isystem "$(ARDUINOJSON_DIR)/src" tests/config/test_migration.cpp -o "$$tmp/config-test"; \
+	for scenario in short invalid schema backup backup-only primary short-mode corrupt-mode full corrupt; do \
+	  "$$tmp/config-test" "$$scenario"; \
+	done
+
 config-filesystem-test:
 	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
 	for arch in ESP32 ESP8266; do \
@@ -36,7 +46,7 @@ config-filesystem-test:
 config-ui-check:
 	$(PYTHON) tools/generate_config_ui.py --check
 
-config-test: config-ui-check config-storage-test config-reset-test config-connection-test config-filesystem-test config-scan-test
+config-test: config-ui-check config-storage-test config-reset-test config-connection-test config-filesystem-test config-migration-test config-scan-test
 	node --test tests/config/test_ui.mjs
 
 api-test:
@@ -136,4 +146,4 @@ docs-build:
 
 docs-check: docs-lint docs-build
 
-.PHONY: config-test config-ui-check config-storage-test config-reset-test config-connection-test config-filesystem-test config-scan-test api-test mqtt-test mqtt-message-test mqtt-range-test ota-test cpplint python-format python-format-check python-lint python-typecheck python-test python-check docs-lint docs-fix docs-build docs-check
+.PHONY: config-test config-ui-check config-storage-test config-reset-test config-connection-test config-filesystem-test config-migration-test config-scan-test api-test mqtt-test mqtt-message-test mqtt-range-test ota-test cpplint python-format python-format-check python-lint python-typecheck python-test python-check docs-lint docs-fix docs-build docs-check

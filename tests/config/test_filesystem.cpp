@@ -76,11 +76,11 @@ struct Filesystem {
 } HOMIE_FS;
 namespace HomieInternals {
 struct Config {
-  bool _filesystemBegan = false, migrated = false;
+  bool _filesystemBegan = false, migrated = false, _recoveryFailed = false, migrationFault = false;
   bool _filesystemBegin();
   bool _mountSelectedFilesystem(bool formatOnFail);
   bool _filesystemIsErased();
-  bool _migrateSpiffsToLittleFs() { return migrated; }
+  bool _migrateSpiffsToLittleFs() { _recoveryFailed = migrationFault; return migrated; }
 };
 struct Interface {
   std::ostringstream logger;
@@ -119,6 +119,11 @@ int main() {
   assert(!damaged._filesystemBegin() && flash == preserved && HOMIE_FS.formats == 0);
   HOMIE_FS.mountable = true;
   assert(damaged._filesystemBegin() && flash == preserved && HOMIE_FS.formats == 0);
+
+  reset(); Config failedMigration; failedMigration.migrationFault = true;
+  assert(!failedMigration._filesystemBegin() && HOMIE_FS.formats == 0 && reads == 0);
+  HOMIE_FS.mountable = true;
+  assert(!failedMigration._filesystemBegin() && HOMIE_FS.formats == 0 && reads == 0);
 
   reset(); flash[100] = 'j'; HOMIE_FS.mountable = true; Config valid;
   assert(valid._filesystemBegin()); assert(HOMIE_FS.formats == 0 && reads == 0 && flash[100] == 'j');

@@ -14,7 +14,9 @@ workaround, poll the ADC no more than once every 3 ms.
 
 ## Wi-Fi connection
 
-If you encounter any issues with the Wi-Fi, try changing the flash size build
-parameter, or try to erase the flash. See
-[#158](https://github.com/homieiot/homie-esp8266/issues/158) for more
-information.
+To review a saved SSID or password, reopen configuration mode using the setup
+trigger. With the default timings, hold it for 5 seconds and release before
+15 seconds. Connect to the setup hotspot, test the credentials and save.
+The form keeps the existing device ID and unchanged settings. See the
+[setup page guide](../advanced-usage/ui-bundle.md) for the hotspot address
+and the software trigger.

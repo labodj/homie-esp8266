@@ -91,7 +91,7 @@ lib_compat_mode = strict
 build_flags =
   -D EMC_ALLOW_NOT_CONNECTED_PUBLISH=0
 lib_deps =
-  labodj/homie-v5 @ ^4.1.3
+  labodj/homie-v5 @ ^4.1.4
 ```
 
 For ESP8266 projects, keep the ESP8266 PlatformIO platform:
@@ -106,7 +106,7 @@ build_flags =
   -D PIO_FRAMEWORK_ARDUINO_LWIP2_LOW_MEMORY
   -D EMC_ALLOW_NOT_CONNECTED_PUBLISH=0
 lib_deps =
-  labodj/homie-v5 @ ^4.1.3
+  labodj/homie-v5 @ ^4.1.4
 ```
 
 `PIO_FRAMEWORK_ARDUINO_LWIP2_LOW_MEMORY` is useful for reliable OTA behavior on
@@ -184,12 +184,12 @@ build_flags =
   -D HOMIE_MIGRATE_SPIFFS_TO_LITTLEFS=1
 ```
 
-That firmware reads SPIFFS `/homie/config.json` and `/homie/NEXTMODE` into RAM,
-formats and mounts LittleFS, then writes the migrated files back. The UI bundle
-is not migrated because it can be too large to copy safely in RAM; upload it
-again with `pio run --target uploadfs`. After the device has booted once with
-the migration firmware, OTA a normal LittleFS-only firmware without
-`HOMIE_MIGRATE_SPIFFS_TO_LITTLEFS`.
+Back up the device configuration and custom files before migration. The firmware
+validates the SPIFFS configuration (or its backup), formats the shared
+partition, then restores and verifies the configuration on LittleFS. The built-in
+setup page is already in the firmware. After the device comes back online with
+its usual ID, OTA the normal LittleFS build without the migration flag. See the
+[migration guide](docs/others/fork-differences.md#filesystem-selection-and-migration).
 
 Homie 3.0.1 remains the default advertised MQTT convention. In every convention
 mode, device, node and property IDs, plus the firmware name, are checked before

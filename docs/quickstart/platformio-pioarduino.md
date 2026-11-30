@@ -14,7 +14,7 @@ lib_compat_mode = strict
 build_flags =
   -D EMC_ALLOW_NOT_CONNECTED_PUBLISH=0
 lib_deps =
-  labodj/homie-v5 @ ^4.1.3
+  labodj/homie-v5 @ ^4.1.4
 ```
 
 On 4 MiB ESP32 boards, `min_spiffs.csv` provides two 1.875 MiB application
@@ -39,7 +39,7 @@ build_flags =
   -D PIO_FRAMEWORK_ARDUINO_LWIP2_LOW_MEMORY
   -D EMC_ALLOW_NOT_CONNECTED_PUBLISH=0
 lib_deps =
-  labodj/homie-v5 @ ^4.1.3
+  labodj/homie-v5 @ ^4.1.4
 ```
 
 `lib_compat_mode = strict` is recommended because the async networking
@@ -66,12 +66,10 @@ build_flags =
   -D HOMIE_USE_LITTLEFS=1
 ```
 
-For already provisioned SPIFFS devices, first OTA a temporary migration firmware
-that adds `-D HOMIE_MIGRATE_SPIFFS_TO_LITTLEFS=1`. After one successful boot,
-OTA a normal LittleFS-only firmware without the migration flag. The migration
-only covers the small state needed to keep a provisioned device online; upload
-the UI bundle again with `pio run --target uploadfs` because it is intentionally
-not copied through RAM during migration.
+Back up each provisioned device's configuration and custom files. OTA a temporary
+build with `-D HOMIE_MIGRATE_SPIFFS_TO_LITTLEFS=1`. Once the device returns with
+its original ID and settings, OTA the normal LittleFS-only build. The firmware
+includes the setup page. No filesystem upload is needed.
 
 See [Maintained fork differences](../others/fork-differences.md) for the full
 compatibility policy and the exact fork-only behavior.

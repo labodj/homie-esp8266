@@ -105,6 +105,8 @@ available for compatibility.
 * `--timeout` defaults to `300` seconds.
 * `--expected-md5` is optional, but useful in scripted deployments where the
   firmware checksum is produced by a build step.
+* After an upload, verification waits for the new firmware checksum and the
+  device's `ready` state (or legacy `$online=true`). Either may arrive first.
 * The script exits with code `0` on success or when the device is already up to
   date, and with a non-zero code on failure.
 * The helper is compatible with the maintained `homie-esp8266` OTA status codes,

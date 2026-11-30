@@ -321,17 +321,13 @@ build_flags =
   -D HOMIE_MIGRATE_SPIFFS_TO_LITTLEFS=1
 ```
 
-The flag is disabled by default so normal LittleFS builds do not include SPIFFS
-or migration code. A migration build tries to copy data only when LittleFS
-cannot mount and a SPIFFS filesystem with `/homie/config.json` is still present.
-The migration copies:
-
-- `/homie/config.json`
-- `/homie/NEXTMODE`, when present
-
-The UI bundle at `/homie/ui_bundle.gz` is not migrated because it can be too
-large to hold in RAM while LittleFS formats the shared flash area. Upload the UI
-bundle again with PlatformIO `uploadfs` after switching to LittleFS.
+The flag is disabled by default. Before enabling it, back up the device
+configuration and any custom files separately. When LittleFS cannot mount,
+the firmware validates the SPIFFS primary configuration or its backup before
+formatting the shared partition. It restores and verifies `/homie/config.json`
+and copies a complete, small `/homie/NEXTMODE` if present. The firmware
+includes the built-in setup page. See [filesystem image recovery](ui-bundle.md#filesystem-image-recovery)
+if you need to restore custom files.
 
 After the device has booted once and migrated successfully, replace the
 migration firmware with a normal LittleFS-only OTA build that keeps only

@@ -1,5 +1,6 @@
 bool Config::_filesystemBegin() {
   if (!_filesystemBegan) {
+    if (_recoveryFailed) return false;
     // Always try a non-formatting mount first. In a LittleFS migration build a
     // mount failure is the signal that a provisioned SPIFFS image may still
     // exist on the same flash area and must be read before anything is erased.
@@ -7,6 +8,8 @@ bool Config::_filesystemBegin() {
       if (_migrateSpiffsToLittleFs()) {
         return true;
       }
+
+      if (_recoveryFailed) return false;  // A failed migration must not enter blank-board setup.
 
       if (_filesystemIsErased()) {
         Interface::get().getLogger() << F("Initializing empty ") << HOMIE_FS_NAME << endl;

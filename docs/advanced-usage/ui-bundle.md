@@ -64,6 +64,17 @@ built-in page. This is optional and remains useful for a custom interface.
 Remove that file to return to the built-in page. See the
 [data/homie folder](https://github.com/labodj/homie-esp8266/tree/develop/data/homie).
 
+## Filesystem image recovery
+
+For an intentional full restore, use the board's matching partition layout
+and filesystem format. Build the image from this device's complete backup,
+including `/homie/config.json`, its original device ID and credentials, and
+any custom files. Inspect the image contents before restoring it. Keep backups
+containing credentials private. PlatformIO's `uploadfs` replaces the entire
+filesystem partition. An image containing only `/homie/ui_bundle.gz` removes
+the provisioned configuration. A normal firmware update or migration uses the
+built-in setup page and needs no filesystem upload.
+
 ## Advanced configuration
 
 The **Advanced settings** panel is closed by default. Existing values are loaded

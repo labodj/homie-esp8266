@@ -307,7 +307,9 @@ class OTAUpdater:
         self._upload_total = 0
         self._waiting_for_reboot = False
         self._ready_for_post_upload_checksum = False
+        self._post_upload_checksum: str | None = None
         self._info_topics_subscribed = False
+        self._state_topic_seen = False
         self._connection_lost_logged = False
 
     def run(self) -> int:
@@ -411,7 +413,7 @@ class OTAUpdater:
                 success=False,
                 message=(
                     f"Timed out after {self.timeout_seconds}s while waiting for the device "
-                    "to reboot and report the new checksum."
+                    "to become ready and report the new checksum."
                 ),
             )
             return
@@ -587,9 +589,9 @@ class OTAUpdater:
 
         self._finish(success=False, message=f"Device reported unexpected OTA status: {payload}")
 
-    def _handle_checksum(self, payload: str) -> None:
+    def _handle_checksum(self, payload: str, *, retained: bool = False) -> None:
         """Handle `$fw/checksum` and decide whether to start or validate the OTA."""
-        checksum = payload.strip()
+        checksum = payload.strip().lower()
         if not is_valid_md5(checksum):
             self._finish(
                 success=False, message=f"Received malformed $fw/checksum payload: {payload!r}"
@@ -608,17 +610,23 @@ class OTAUpdater:
             self._maybe_publish_firmware()
             return
 
+        # A reconnect during transfer can replay the running image before reboot.
+        if retained and checksum != self.firmware_md5:
+            return
+        self._post_upload_checksum = checksum
+        self._verify_running_firmware()
+
+    def _verify_running_firmware(self) -> None:
+        checksum = self._post_upload_checksum
+        if not self._ready_for_post_upload_checksum or checksum is None:
+            return
         if checksum == self.firmware_md5:
             self._finish(success=True, message="Device back online. Update successful!")
-            return
-
-        if not self._ready_for_post_upload_checksum:
-            return
-
-        self._finish(
-            success=False,
-            message=f"Expecting checksum {self.firmware_md5}, got {checksum}, update failed!",
-        )
+        elif self._waiting_for_reboot:
+            self._finish(
+                success=False,
+                message=f"Expecting checksum {self.firmware_md5}, got {checksum}, update failed!",
+            )
 
     def _handle_ota_enabled(self, payload: str) -> None:
         """Handle `$implementation/ota/enabled`."""
@@ -638,20 +646,28 @@ class OTAUpdater:
 
         self._maybe_publish_firmware()
 
-    def _handle_device_ready(self, topic: str, payload: str) -> None:
+    def _handle_device_ready(self, topic: str, payload: str, *, retained: bool = False) -> None:
         """Handle `$state` and legacy `$online` readiness topics."""
-        payload = payload.strip()
-
-        if topic == self._state_topic and payload != "ready":
+        if topic == self._state_topic:
+            self._state_topic_seen = True
+        elif self._state_topic_seen:
+            return  # The legacy alias must not override an explicit Homie state.
+        ready = payload.strip().lower() == ("ready" if topic == self._state_topic else "true")
+        if not ready:
+            self._ready_for_post_upload_checksum = False
+            self._post_upload_checksum = None
             return
-        if topic == self._online_topic and payload.lower() != "true":
-            return
 
-        if not self._subscribe_device_info_topics():
-            return
-
-        if self._waiting_for_reboot:
+        # The broker can replay both readiness aliases from the initial subscription.
+        # After reconnecting, the first replay starts a fresh snapshot of device info.
+        first_ready = not self._info_topics_subscribed
+        if (
+            self._subscribe_device_info_topics()
+            and self._published
+            and (not retained or first_ready)
+        ):
             self._ready_for_post_upload_checksum = True
+            self._verify_running_firmware()
 
     def _on_connect(
         self,
@@ -667,6 +683,7 @@ class OTAUpdater:
             self._finish(success=False, message=f"Connection failed with result code {code}")
             return
 
+        self._state_topic_seen = False
         self._connection_lost_logged = False
         self._info_topics_subscribed = False
 
@@ -691,6 +708,8 @@ class OTAUpdater:
         if self._done.is_set():
             return
 
+        self._ready_for_post_upload_checksum = False
+        self._post_upload_checksum = None
         self._info_topics_subscribed = False
         if code != mqtt.MQTT_ERR_SUCCESS and not self._connection_lost_logged:
             self._connection_lost_logged = True
@@ -707,11 +726,11 @@ class OTAUpdater:
                 return
             self._handle_status(payload)
         elif msg.topic == self._fw_checksum_topic:
-            self._handle_checksum(payload)
+            self._handle_checksum(payload, retained=bool(msg.retain))
         elif msg.topic == self._ota_enabled_topic:
             self._handle_ota_enabled(payload)
         elif msg.topic in {self._state_topic, self._online_topic}:
-            self._handle_device_ready(msg.topic, payload)
+            self._handle_device_ready(msg.topic, payload, retained=bool(msg.retain))
 
 
 def _mqtt_code(value: object) -> int:
