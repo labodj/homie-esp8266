@@ -72,8 +72,16 @@ jobs:
           python-version: "3.12"
       - name: Install PlatformIO
         run: python -m pip install platformio==6.2.0
+      - name: Checkout the Arduino decoder used by the native OTA test
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: espressif/arduino-esp32
+          ref: bc8ab15634eb0402d39e1e259a5a4a29be3e6e1c # 4.0.0
+          path: arduino-esp32
+          sparse-checkout: cores/esp32/libb64
+          persist-credentials: false
       - name: Test OTA recovery and fragmented transfers with sanitizers
-        run: make ota-test
+        run: make ota-test OTA_CORE_DIR=arduino-esp32/cores/esp32
 
       - name: Test serialized MQTT callbacks with the pinned upstream client
         run: |
