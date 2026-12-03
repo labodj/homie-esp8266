@@ -1,88 +1,17 @@
 # Getting started
 
-This _Getting Started_ guide assumes you have a board with a user-configurable
-LED and a user-programmable button, like a NodeMCU DevKit 1.0 or a typical ESP32
-dev board. These restrictions can be lifted (see next pages).
+You can compile the first sketch before connecting a board. For the on-board
+setup steps you need an ESP32 or ESP8266, Wi-Fi and an MQTT broker reachable
+from the board.
 
-This page stays close to the original upstream guide, so some examples are still
-ESP8266-centric. Use it as a walkthrough of the Homie programming flow; for the
-maintained installation path, start from the PlatformIO examples below or the
-dedicated [PlatformIO / PioArduino](platformio-pioarduino.md) page.
+## Create a PlatformIO project
 
-The maintained installation path for this fork is PlatformIO with the
-`labodj/homie-v5` Registry package. The Arduino IDE / ZIP flow below is legacy
-upstream documentation and is not the recommended path for this fork. See
-[PlatformIO / PioArduino](platformio-pioarduino.md) for the maintained ESP32 and
-ESP8266 project configuration examples.
+In an empty directory, create `platformio.ini`. Copy the complete environment
+for your board from [PlatformIO / PioArduino](platformio-pioarduino.md).
+That page contains the maintained registry dependency, partition layout and
+build flags. The ESP32 example targets a 4 MiB ESP32 DevKit.
 
-To use this fork, you will typically need:
-
-- An ESP32 or ESP8266 board
-- PlatformIO for the maintained path, or the Arduino IDE for legacy
-  upstream-style setups
-- Basic knowledge of the Arduino environment, such as uploading sketches and
-  importing libraries
-- To understand [the Homie convention](https://github.com/homieiot/convention)
-
-## Installing Homie for ESP8266
-
-There are two ways to install Homie for ESP8266.
-
-### 1a. With [PlatformIO](http://platformio.org)
-
-This fork is consumed through the `labodj/homie-v5` PlatformIO Registry package.
-For an ESP32 starting point, add this to your `platformio.ini`:
-
-```ini
-[env:esp32dev]
-platform = https://github.com/pioarduino/platform-espressif32/releases/download/stable/platform-espressif32.zip
-board = esp32dev
-framework = arduino
-lib_compat_mode = strict
-lib_deps =
-  labodj/homie-v5 @ ^4.1.5
-```
-
-ESP8266 projects should keep the ESP8266 PlatformIO platform and can use the
-example in [PlatformIO / PioArduino](platformio-pioarduino.md) as a template.
-
-If you need unreleased changes from `develop`, use the git dependency and pin a
-commit SHA instead of the branch name.
-
-Dependencies are installed automatically.
-
-### 1b. For the Arduino IDE
-
-This section is kept only as upstream legacy guidance. It is not the recommended
-installation path for this fork, and its dependency list may not match the
-maintained PlatformIO path.
-
-There is a YouTube video with instructions:
-
-[![YouTube logo](../assets/youtube.png) How to install Homie libraries on Arduino IDE](https://www.youtube.com/watch?v=bH3KfFfYUvg)
-
-1. Download an upstream release archive compatible with your target environment
-
-2. Load the `.zip` with **Sketch → Include Library → Add .ZIP Library**
-
-Upstream Homie for ESP8266 has 5 dependencies:
-
-- [ArduinoJson](https://github.com/bblanchon/ArduinoJson) >= 5.0.8
-- [Bounce2](https://github.com/thomasfredericks/Bounce2)
-- [ESPAsyncTCP](https://github.com/me-no-dev/ESPAsyncTCP) >=
-  [c8ed544](https://github.com/me-no-dev/ESPAsyncTCP)
-- [AsyncMqttClient](https://github.com/marvinroger/async-mqtt-client)
-- [ESPAsyncWebServer](https://github.com/me-no-dev/ESPAsyncWebServer)
-
-Some of them are available through the Arduino IDE, with **Sketch → Include
-Library → Manage Libraries**. For the others, install it by downloading the
-`.zip` on GitHub.
-
-That list describes the original upstream release. The maintained PlatformIO
-package replaces AsyncMqttClient with
-[espMqttClient](https://github.com/bertmelis/espMqttClient) and resolves its
-current ESP32Async transport dependencies automatically. PlatformIO is the
-supported installation path for this fork.
+Create a `src` directory and save the following sketch as `src/main.cpp`.
 
 ## Bare minimum sketch
 
@@ -103,7 +32,10 @@ void loop() {
 }
 ```
 
-This is the bare minimum needed for Homie for ESP8266 to work correctly.
+From the directory containing `platformio.ini`, run `platformio run`.
+Look for `SUCCESS`. To try it on the board, connect it via USB, identify the
+port with `platformio device list`, then run `platformio run --target upload --upload-port PORT`
+with that port. Open the serial monitor at 115200 baud.
 
 !!! tip "LED"
     ![Solid LED](../assets/led_solid.gif)
@@ -194,14 +126,11 @@ Alright, step by step:
 
 1. We create a node with an ID of `light`, a name of `Light`, and a type of
    `switch` with `HomieNode lightNode("light", "Light", "switch")`.
-2. We set the name and the version of the firmware with
-   `Homie_setFirmware("awesome-light" ,"1.0.0");`.
-3. We want our `light` node to advertise an `on` property, which is settable. We
-   do that with `lightNode.advertise("on").settable(lightOnHandler);`. The
-   `lightOnHandler` function will be called when the value of this property is
-   changed.
-4. In the `lightOnHandler` function, we want to update the state of the `light`
-   node. We do this with `lightNode.setProperty("on").send("true");`.
+2. `Homie_setFirmware("awesome-relay", firmwareVersion)` identifies the firmware.
+3. The sketch advertises `on` as a settable boolean. Its handler accepts the
+   strings `"true"` and `"false"` and sets the relay pin high or low.
+4. `lightNode.setProperty("on").send(value)` publishes the accepted value,
+   so switching off also updates the state seen by MQTT clients.
 
 In about thirty lines of code, we have created a smart light without hard-coded
 credentials, with automatic reconnection in case of network failure, and with
@@ -219,13 +148,43 @@ Homie for ESP8266 provides a dedicated hook for that.
 
 [![GitHub logo](../assets/github.png) TemperatureSensor.ino](https://github.com/labodj/homie-esp8266/blob/develop/examples/TemperatureSensor/TemperatureSensor.ino)
 
-The only new calls here are the `Homie.setSetupFunction(setupHandler);` and
-`Homie.setLoopFunction(loopHandler);` calls. The setup function will be called
-once, when the device is in `normal` mode and the network connection is up. The
-loop function will be called every time, when the device is in `normal` mode and
-the network connection is up. Your sketch can focus on the device behavior while
-Homie handles the connection state.
+The sketch registers `Homie.setLoopFunction(loopHandler)`. In normal mode
+the handler checks elapsed time and publishes a simulated 22 °C on
+`temperature/degrees` about every five minutes, starting with the first reading.
 
 Now that you understand the basic usage of Homie for ESP8266, you can head on to
 the next pages to learn about more powerful features like input handlers, the
 event system and custom settings.
+
+## Legacy Arduino IDE installation
+
+This section is kept only as upstream legacy guidance. It is not the recommended
+installation path for this fork, and its dependency list may not match the
+maintained PlatformIO path.
+
+There is a YouTube video with instructions:
+
+[![YouTube logo](../assets/youtube.png) How to install Homie libraries on Arduino IDE](https://www.youtube.com/watch?v=bH3KfFfYUvg)
+
+1. Download an upstream release archive compatible with your target environment
+
+2. Load the `.zip` with **Sketch → Include Library → Add .ZIP Library**
+
+Upstream Homie for ESP8266 has 5 dependencies:
+
+- [ArduinoJson](https://github.com/bblanchon/ArduinoJson) >= 5.0.8
+- [Bounce2](https://github.com/thomasfredericks/Bounce2)
+- [ESPAsyncTCP](https://github.com/me-no-dev/ESPAsyncTCP) >=
+  [c8ed544](https://github.com/me-no-dev/ESPAsyncTCP)
+- [AsyncMqttClient](https://github.com/marvinroger/async-mqtt-client)
+- [ESPAsyncWebServer](https://github.com/me-no-dev/ESPAsyncWebServer)
+
+Some of them are available through the Arduino IDE, with **Sketch → Include
+Library → Manage Libraries**. For the others, install it by downloading the
+`.zip` on GitHub.
+
+That list describes the original upstream release. The maintained PlatformIO
+package replaces AsyncMqttClient with
+[espMqttClient](https://github.com/bertmelis/espMqttClient) and resolves its
+current ESP32Async transport dependencies automatically. PlatformIO is the
+supported installation path for this fork.

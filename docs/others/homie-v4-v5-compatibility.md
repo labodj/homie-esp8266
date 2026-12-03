@@ -118,6 +118,6 @@ library should also reject invalid property formats and payloads at runtime.
 
 References:
 
-- [Homie convention v3.0.1](https://github.com/homieiot/convention/blob/v3.0.1/convention.md)
+- [Homie convention v3.0.1](https://github.com/homieiot/convention/blob/v3.0.1/README.md)
 - [Homie convention v4.0.0](https://github.com/homieiot/convention/blob/v4.0.0/convention.md)
 - [Homie convention v5.0.0](https://github.com/homieiot/convention/blob/v5.0.0/convention.md)
