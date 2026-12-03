@@ -17,5 +17,5 @@ Finally initiate the
 [filesystem upload process][pio-upload] via PlatformIO, or via the
 [Arduino IDE][arduino-upload].
 
-[pio-upload]: https://docs.platformio.org/en/stable/platforms/espressif8266.html#uploading-files-to-file-system
+[pio-upload]: https://docs.platformio.org/en/stable/platforms/espressif8266.html#uploading-files-to-filesystem
 [arduino-upload]: https://arduino-esp8266.readthedocs.io/en/latest/filesystem.html

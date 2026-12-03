@@ -6,17 +6,16 @@
 
 ![homie-esp8266 banner][banner]
 
-An Arduino for ESP8266 / ESP32 implementation of
-[Homie](https://github.com/homieiot/convention), an MQTT convention for the IoT.
+Use this Arduino library to connect an ESP8266 or ESP32 to Wi-Fi and describe its
+sensors and switches over MQTT using the [Homie convention](https://github.com/homieiot/convention).
+Install `labodj/homie-v5` from the PlatformIO Registry. The package name and the
+MQTT convention are separate choices:
 
-This fork keeps the Homie 3.0.1 API familiar while adding targeted fixes and
-maintenance work for current ESP32 / ESP8266 Arduino environments.
-
-This maintained fork implements
-[Homie 3.0.1](https://github.com/homieiot/convention/releases/tag/v3.0.1), adds
-support for ESP32, and includes opt-in Homie 4.0.0 and Homie 5.0 discovery modes
-for consumers that explicitly build with `HOMIE_CONVENTION_VERSION=4` or
-`HOMIE_CONVENTION_VERSION=5`.
+| Build setting | Convention advertised | Default device topic |
+| --- | --- | --- |
+| Default | Homie 3.0.1 | `homie/<device-id>` |
+| `HOMIE_CONVENTION_VERSION=4` | Homie 4.0.0 | `homie/<device-id>` |
+| `HOMIE_CONVENTION_VERSION=5` | Homie 5.0 | `homie/5/<device-id>` |
 
 [![works with MQTT Homie](https://homieiot.github.io/img/works-with-homie.svg "works with MQTT Homie")](https://homieiot.github.io/)
 
@@ -26,9 +25,86 @@ The `develop` branch is the maintained development line of the fork. For
 released builds, install the `labodj/homie-v5` PlatformIO Registry package. Use
 a git dependency only when testing unreleased changes.
 
-Pull requests and branch pushes build representative board profiles. To exercise
-all configuration switches before merging, open **Actions → CI → Run workflow**
-and select the branch. Release tags always run the full matrix.
+## Using with PlatformIO
+
+Install [PlatformIO IDE](https://platformio.org/platformio-ide) and choose
+**PlatformIO Home → New Project**. Select your board and the Arduino framework.
+Open the project's `platformio.ini` and use the matching environment below.
+
+### Maintained fork
+
+Add `labodj/homie-v5` to your project with the
+[lib_deps](https://docs.platformio.org/en/latest/projectconf/sections/env/options/library/lib_deps.html)
+option in `platformio.ini`.
+
+For ESP32 projects that use PioArduino:
+
+```ini
+[env:esp32dev]
+platform = https://github.com/pioarduino/platform-espressif32/releases/download/stable/platform-espressif32.zip
+board = esp32dev
+board_build.partitions = min_spiffs.csv
+framework = arduino
+lib_compat_mode = strict
+build_flags =
+  -D EMC_ALLOW_NOT_CONNECTED_PUBLISH=0
+lib_deps =
+  labodj/homie-v5 @ ^4.1.5
+```
+
+This example uses the 4 MiB ESP32 DevKit layout with two application slots for OTA.
+Choose the layout for your board before its first USB flash. The
+[board setup guide][docs-platformio-pioarduino] explains the options.
+
+For ESP8266 projects, keep the ESP8266 PlatformIO platform:
+
+```ini
+[env:nodemcuv2]
+platform = espressif8266
+board = nodemcuv2
+framework = arduino
+lib_compat_mode = strict
+build_flags =
+  -D PIO_FRAMEWORK_ARDUINO_LWIP2_LOW_MEMORY
+  -D EMC_ALLOW_NOT_CONNECTED_PUBLISH=0
+lib_deps =
+  labodj/homie-v5 @ ^4.1.5
+```
+
+`PIO_FRAMEWORK_ARDUINO_LWIP2_LOW_MEMORY` is useful for reliable OTA behavior on
+ESP8266 builds. It is not part of the maintained ESP32 path.
+
+### Build your first sketch
+
+Copy the [light switch sketch](https://github.com/labodj/homie-esp8266/blob/develop/examples/LightOnOff/LightOnOff.ino)
+into the new project's `src/main.cpp`. From the project directory, build for the
+board selected above:
+
+```bash
+platformio run -e esp32dev
+```
+
+For the ESP8266 example use `platformio run -e nodemcuv2`. A successful build
+writes `firmware.bin` under `.pio/build/<environment>/`. Before uploading,
+check that the sketch's relay pin matches your board. On first boot, follow the
+[setup portal guide](https://labodj.github.io/homie-esp8266/advanced-usage/ui-bundle/)
+to enter the Wi-Fi and MQTT settings. On the broker, look for a fresh `ready`
+on the device's `$state` topic under the root in the table above.
+
+### MQTT backend
+
+If you need unreleased changes, use a git dependency and pin a commit SHA
+instead of the branch name in `lib_deps`.
+
+The PlatformIO package pins `bertmelis/espMqttClient` to an exact commit so
+dependency resolution is repeatable and includes the post-1.7.3 long-topic
+parser fix. The client directly supports the maintained ESP32Async transports
+used by current ESP8266 and ESP32 Arduino toolchains.
+
+`EMC_ALLOW_NOT_CONNECTED_PUBLISH=0` preserves Homie's previous contract: a
+publish attempted while disconnected fails instead of entering the MQTT
+client's offline outbox. The asynchronous client does not support MQTT TLS;
+configurations with `mqtt.ssl=true` are rejected explicitly.
 
 ## Documentation
 
@@ -65,71 +141,7 @@ stricter on this fork:
 
 These values are defined in [src/Homie/Constants.hpp][source-constants].
 
-## Using with PlatformIO
-
-[PlatformIO](http://platformio.org) is an open source ecosystem for IoT
-development with a cross-platform build system, library manager and full support
-for Espressif Arduino development on both ESP8266 and ESP32. It works on the
-popular host OS: Mac OS X, Windows, Linux 32/64, Linux ARM (like Raspberry Pi,
-BeagleBone, CubieBoard).
-
-1. Install [PlatformIO IDE](http://platformio.org/platformio-ide)
-2. Create new project using "PlatformIO Home > New Project"
-3. Open
-   [Project Configuration File `platformio.ini`](http://docs.platformio.org/page/projectconf.html)
-
-### Maintained fork
-
-Add `labodj/homie-v5` to your project with the
-[lib_deps](http://docs.platformio.org/page/projectconf/section_env_library.html#lib-deps)
-option in `platformio.ini`.
-
-For ESP32 projects that use PioArduino:
-
-```ini
-[env:esp32dev]
-platform = https://github.com/pioarduino/platform-espressif32/releases/download/stable/platform-espressif32.zip
-board = esp32dev
-framework = arduino
-lib_compat_mode = strict
-build_flags =
-  -D EMC_ALLOW_NOT_CONNECTED_PUBLISH=0
-lib_deps =
-  labodj/homie-v5 @ ^4.1.5
-```
-
-For ESP8266 projects, keep the ESP8266 PlatformIO platform:
-
-```ini
-[env:nodemcuv2]
-platform = espressif8266
-board = nodemcuv2
-framework = arduino
-lib_compat_mode = strict
-build_flags =
-  -D PIO_FRAMEWORK_ARDUINO_LWIP2_LOW_MEMORY
-  -D EMC_ALLOW_NOT_CONNECTED_PUBLISH=0
-lib_deps =
-  labodj/homie-v5 @ ^4.1.5
-```
-
-`PIO_FRAMEWORK_ARDUINO_LWIP2_LOW_MEMORY` is useful for reliable OTA behavior on
-ESP8266 builds. It is not part of the maintained ESP32 path.
-
-If you need unreleased changes, use a git dependency and pin a commit SHA
-instead of the branch name in `lib_deps`.
-
-The PlatformIO package pins `bertmelis/espMqttClient` to an exact commit so
-dependency resolution is repeatable and includes the post-1.7.3 long-topic
-parser fix. The client directly supports the maintained ESP32Async transports
-used by current ESP8266 and ESP32 Arduino toolchains.
-
-`EMC_ALLOW_NOT_CONNECTED_PUBLISH=0` preserves Homie's previous contract: a
-publish attempted while disconnected fails instead of entering the MQTT
-client's offline outbox. The asynchronous client does not support MQTT TLS;
-configurations with `mqtt.ssl=true` are rejected explicitly.
-
-### Compile-time tuning
+## Compile-time tuning
 
 This fork exposes a small number of internal queue sizes as build-time overrides
 for advanced consumers that need to absorb larger MQTT bursts during startup or
@@ -244,48 +256,13 @@ single-byte NUL representation required by Homie v5.
 - [Custom settings][docs-custom-settings]
 - [OTA over MQTT][docs-ota]
 - [Magic bytes][docs-magic-bytes]
-- [Straightforward sketches][examples], including a simple light:
-
-```c++
-#include <Homie.h>
-
-const int PIN_RELAY = 5;
-
-HomieNode lightNode("light", "Light", "switch");
-
-bool lightOnHandler(const HomieRange& range, const String& value) {
-  if (value != "true" && value != "false") return false;
-
-  bool on = (value == "true");
-  digitalWrite(PIN_RELAY, on ? HIGH : LOW);
-  lightNode.setProperty("on").send(value);
-  Homie.getLogger() << "Light is " << (on ? "on" : "off") << endl;
-
-  return true;
-}
-
-void setup() {
-  Serial.begin(115200);
-  Serial << endl << endl;
-  pinMode(PIN_RELAY, OUTPUT);
-  digitalWrite(PIN_RELAY, LOW);
-
-  Homie_setFirmware("awesome-relay", "1.0.0");
-
-  lightNode.advertise("on")
-      .setName("On")
-      .setDatatype("boolean")
-      .settable(lightOnHandler);
-
-  Homie.setup();
-}
-
-void loop() {
-  Homie.loop();
-}
-```
+- [Example Arduino sketches][examples]
 
 ## Maintained Fork Notes
+
+Pull requests and branch pushes build representative board profiles. To exercise
+all configuration switches before merging, open **Actions → CI → Run workflow**
+and select the branch. Release tags always run the full matrix.
 
 Some pages still preserve upstream wording for historical API behavior. For the
 maintained fork path today, start from the PlatformIO Registry package described

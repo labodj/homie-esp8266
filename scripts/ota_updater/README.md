@@ -1,20 +1,21 @@
 Script: OTA updater
 ===================
 
-This script will allow you to send an OTA update to your device.
+Use this tool to send an application firmware update to a provisioned Homie device
+over MQTT. Run the commands below from the root of the Homie checkout.
 
 Installation
 ------------
 
 ```bash
-python3 -m pip install -r requirements.txt
+python3 -m pip install -r scripts/ota_updater/requirements.txt
 ```
 
 Development checks
 ------------------
 
 ```bash
-python3 -m pip install -r requirements-dev.txt
+python3 -m pip install -r scripts/ota_updater/requirements-dev.txt
 make python-check
 ```
 
@@ -118,14 +119,17 @@ available for compatibility.
 Example
 -------
 
+Use the actual device ID and matching firmware file. For an authenticated broker,
+set `HOMIE_OTA_PASSWORD` in your environment first.
+
 ```bash
-python3 ota_updater.py -l localhost -u admin -d secure -t "homie/" -i "device-id" /path/to/firmware.bin
+python3 scripts/homie_ota.py -l localhost -u YOUR_MQTT_USER --broker-password-env HOMIE_OTA_PASSWORD -t "homie/" -i "device-id" /path/to/firmware.bin
 ```
 
 For Homie v5 firmware:
 
 ```bash
-python3 ota_updater.py --homie-version 5 -l localhost -i "device-id" /path/to/firmware.bin
+python3 scripts/homie_ota.py --homie-version 5 -l localhost -i "device-id" /path/to/firmware.bin
 ```
 
 With a reusable JSON config:
@@ -149,7 +153,7 @@ With a reusable JSON config:
 ```
 
 ```bash
-python3 ../scripts/homie_ota.py --config bridge-ota.json -i device-id firmware.bin
+python3 scripts/homie_ota.py --config bridge-ota.json -i device-id firmware.bin
 ```
 
 TOML config files with the same section names are also accepted when running on
