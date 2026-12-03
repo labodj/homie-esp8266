@@ -39,11 +39,12 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: |
+            .github/requirements.txt
             docs/requirements.txt
             scripts/ota_updater/requirements-dev.txt
       - name: Install release tools
         run: |
-          python -m pip install --upgrade pip platformio==6.2.0 \
+          python -m pip install -r .github/requirements.txt \
             -r docs/requirements.txt \
             -r scripts/ota_updater/requirements-dev.txt
       - name: Validate tag and package metadata

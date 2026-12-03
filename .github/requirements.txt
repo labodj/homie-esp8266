@@ -1,0 +1,3 @@
+# PlatformIO toolchain used by CI and release packaging.
+platformio==6.2.0
+intelhex==2.3.0

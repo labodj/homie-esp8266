@@ -40,7 +40,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install PlatformIO
-        run: python -m pip install platformio==6.2.0 intelhex==2.3.0
+        run: python -m pip install -r .github/requirements.txt
       - name: Build Ping example
         env:
           PLATFORM: ${{ matrix.platform }}
@@ -71,7 +71,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install PlatformIO
-        run: python -m pip install platformio==6.2.0
+        run: python -m pip install -r .github/requirements.txt
       - name: Checkout the Arduino decoder used by the native OTA test
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
