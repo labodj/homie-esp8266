@@ -26,6 +26,10 @@ The `develop` branch is the maintained development line of the fork. For
 released builds, install the `labodj/homie-v5` PlatformIO Registry package. Use
 a git dependency only when testing unreleased changes.
 
+Pull requests and branch pushes build representative board profiles. To exercise
+all configuration switches before merging, open **Actions → CI → Run workflow**
+and select the branch. Release tags always run the full matrix.
+
 ## Documentation
 
 Fork documentation is published at the [maintained fork site][docs-site].

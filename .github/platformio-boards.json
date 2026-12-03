@@ -1,0 +1,132 @@
+[
+  {
+    "name": "esp8266-default",
+    "board": "nodemcuv2",
+    "quick": true,
+    "build_flags": "-DPIO_FRAMEWORK_ARDUINO_LWIP2_LOW_MEMORY"
+  },
+  {
+    "name": "esp8266-no-config",
+    "board": "nodemcuv2",
+    "build_flags": "-DPIO_FRAMEWORK_ARDUINO_LWIP2_LOW_MEMORY -DHOMIE_CONFIG=0"
+  },
+  {
+    "name": "esp8266-no-mdns",
+    "board": "nodemcuv2",
+    "build_flags": "-DPIO_FRAMEWORK_ARDUINO_LWIP2_LOW_MEMORY -DHOMIE_MDNS=0"
+  },
+  {
+    "name": "esp8266-queue-min",
+    "board": "nodemcuv2",
+    "build_flags": "-DPIO_FRAMEWORK_ARDUINO_LWIP2_LOW_MEMORY -DHOMIE_PENDING_MQTT_ACK_QUEUE_SIZE=1 -DHOMIE_PENDING_MQTT_MESSAGE_QUEUE_SIZE=1"
+  },
+  {
+    "name": "esp8266-queue-large",
+    "board": "nodemcuv2",
+    "build_flags": "-DPIO_FRAMEWORK_ARDUINO_LWIP2_LOW_MEMORY -DHOMIE_PENDING_MQTT_ACK_QUEUE_SIZE=64 -DHOMIE_PENDING_MQTT_MESSAGE_QUEUE_SIZE=32"
+  },
+  {
+    "name": "esp8266-preallocated-queue",
+    "board": "nodemcuv2",
+    "build_flags": "-DPIO_FRAMEWORK_ARDUINO_LWIP2_LOW_MEMORY -DHOMIE_PENDING_MQTT_MESSAGE_PREALLOCATED=1"
+  },
+  {
+    "name": "esp8266-homie-v4",
+    "board": "nodemcuv2",
+    "build_flags": "-DPIO_FRAMEWORK_ARDUINO_LWIP2_LOW_MEMORY -DHOMIE_CONVENTION_VERSION=4"
+  },
+  {
+    "name": "esp8266-homie-v5",
+    "board": "nodemcuv2",
+    "build_flags": "-DPIO_FRAMEWORK_ARDUINO_LWIP2_LOW_MEMORY -DHOMIE_CONVENTION_VERSION=5"
+  },
+  {
+    "name": "esp8266-littlefs-only",
+    "board": "nodemcuv2",
+    "build_flags": "-DPIO_FRAMEWORK_ARDUINO_LWIP2_LOW_MEMORY -DHOMIE_USE_LITTLEFS=1"
+  },
+  {
+    "name": "esp8266-littlefs-migration",
+    "board": "nodemcuv2",
+    "quick": true,
+    "build_flags": "-DPIO_FRAMEWORK_ARDUINO_LWIP2_LOW_MEMORY -DHOMIE_USE_LITTLEFS=1 -DHOMIE_MIGRATE_SPIFFS_TO_LITTLEFS=1"
+  },
+  {
+    "name": "esp8266-esp01-no-config",
+    "board": "esp01_1m",
+    "quick": true,
+    "build_flags": "-DPIO_FRAMEWORK_ARDUINO_LWIP2_LOW_MEMORY -DHOMIE_CONFIG=0 -DHOMIE_MDNS=0"
+  },
+  {
+    "name": "esp32-default",
+    "board": "esp32dev",
+    "quick": true
+  },
+  {
+    "name": "esp32-no-config-no-mdns",
+    "board": "esp32dev",
+    "build_flags": "-DHOMIE_CONFIG=0 -DHOMIE_MDNS=0"
+  },
+  {
+    "name": "esp32-homie-v4",
+    "board": "esp32dev",
+    "build_flags": "-DHOMIE_CONVENTION_VERSION=4"
+  },
+  {
+    "name": "esp32-homie-v5",
+    "board": "esp32dev",
+    "quick": true,
+    "build_flags": "-DHOMIE_CONVENTION_VERSION=5"
+  },
+  {
+    "name": "esp32-preallocated-queue",
+    "board": "esp32dev",
+    "build_flags": "-DHOMIE_PENDING_MQTT_MESSAGE_PREALLOCATED=1"
+  },
+  {
+    "name": "esp32-littlefs-only",
+    "board": "esp32dev",
+    "build_flags": "-DHOMIE_USE_LITTLEFS=1"
+  },
+  {
+    "name": "esp32-littlefs-migration",
+    "board": "esp32dev",
+    "build_flags": "-DHOMIE_USE_LITTLEFS=1 -DHOMIE_MIGRATE_SPIFFS_TO_LITTLEFS=1"
+  },
+  {
+    "name": "esp32-arduino2",
+    "board": "esp32dev",
+    "quick": true,
+    "platform": "platformio/espressif32@7.1.3"
+  },
+  {
+    "name": "esp32-pioarduino-arduino3",
+    "board": "esp32dev",
+    "quick": true,
+    "platform": "https://github.com/pioarduino/platform-espressif32/releases/download/55.03.313/platform-espressif32.zip"
+  },
+  {
+    "name": "esp32-pioarduino",
+    "board": "esp32dev",
+    "quick": true,
+    "platform": "stable"
+  },
+  {
+    "name": "esp32c3-pioarduino",
+    "board": "esp32-c3-devkitc-02",
+    "quick": true,
+    "platform": "stable"
+  },
+  {
+    "name": "esp32c6-pioarduino",
+    "board": "esp32-c6-devkitc-1",
+    "quick": true,
+    "platform": "stable"
+  },
+  {
+    "name": "esp32s3-pioarduino",
+    "board": "esp32-s3-devkitc-1",
+    "platform": "stable",
+    "quick": true
+  }
+]
