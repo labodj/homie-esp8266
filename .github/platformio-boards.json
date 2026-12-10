@@ -94,6 +94,11 @@
     "build_flags": "-DHOMIE_USE_LITTLEFS=1 -DHOMIE_MIGRATE_SPIFFS_TO_LITTLEFS=1"
   },
   {
+    "name": "esp32-arduino3",
+    "board": "esp32dev",
+    "platform": "platformio/espressif32@8.0.0"
+  },
+  {
     "name": "esp32-arduino2",
     "board": "esp32dev",
     "quick": true,

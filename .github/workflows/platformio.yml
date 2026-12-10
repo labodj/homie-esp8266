@@ -54,7 +54,7 @@ jobs:
           if [[ -n "$PLATFORM" ]]; then
             args+=(-O "platform=$PLATFORM")
           elif [ "$BOARD" = "esp32dev" ]; then
-            args+=(-O "platform=platformio/espressif32@8.0.0")
+            args+=(-O "platform=platformio/espressif32@9.0.0")
           fi
           if [[ "$BOARD" == esp32* ]]; then
             args+=(-O "board_build.partitions=min_spiffs.csv")

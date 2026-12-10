@@ -18,9 +18,9 @@ lib_deps =
 ```
 
 On 4 MiB ESP32 boards, `min_spiffs.csv` provides two 1.875 MiB application
-slots for OTA and a 128 KiB filesystem. An Arduino 3 application with additional features can outgrow the
-default 1.25 MiB slot. The official PlatformIO ESP32 8.0.0 platform
-is also supported; CI retains a separate Arduino 2 build using platform 7.1.3.
+slots for OTA and a 128 KiB filesystem. Applications with additional features can outgrow the
+default 1.25 MiB slot. CI tests the official PlatformIO ESP32 9.0.0 platform with Arduino 4.
+It also covers Arduino 3 on platform 8.0.0 and Arduino 2 on platform 7.1.3.
 Choose the partition layout before the first USB flash: a firmware-only OTA
 update does not replace an existing partition table.
 
