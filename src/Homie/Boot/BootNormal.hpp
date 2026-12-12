@@ -341,6 +341,11 @@ class BootNormal : public Boot {
   uint32_t _computeV5DescriptionVersion() const;
   uint16_t _publishV5Description();
   void _advertise();
+  void _advertiseIdentity();
+  void _advertiseFirmware();
+  void _advertiseLegacyNode();
+  void _advertiseLegacyProperty();
+  void _subscribeBeforeReady();
   void _onMqttConnected();
   void _onMqttDisconnected(espMqttClientTypes::DisconnectReason reason);
   void _onMqttMessage(const espMqttClientTypes::MessageProperties& properties, const char* topic, const uint8_t* payload, size_t len, size_t index, size_t total);

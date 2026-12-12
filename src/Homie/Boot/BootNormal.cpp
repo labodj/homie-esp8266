@@ -1665,6 +1665,50 @@ void BootNormal::_handleMqttDisconnected(espMqttClientTypes::DisconnectReason re
 }
 
 void BootNormal::_advertise() {
+  // One step per loop. A zero packet id means the client did not queue the
+  // operation. Keep the step unchanged so retry preserves announcement order
+  // and ready cannot overtake the last subscription.
+  using Step = AdvertisementProgress::GlobalStep;
+  switch (_advertisementProgress.globalStep) {
+    case Step::PUB_INIT:
+    case Step::PUB_DESCRIPTION:
+    case Step::PUB_HOMIE:
+    case Step::PUB_NAME:
+    case Step::PUB_MAC:
+    case Step::PUB_LOCALIP:
+    case Step::PUB_NODES_ATTR:
+    case Step::PUB_EXTENSIONS:
+      _advertiseIdentity();
+      break;
+    case Step::PUB_STATS:
+    case Step::PUB_STATS_INTERVAL:
+    case Step::PUB_FW_NAME:
+    case Step::PUB_FW_VERSION:
+    case Step::PUB_FW_CHECKSUM:
+    case Step::PUB_IMPLEMENTATION:
+    case Step::PUB_IMPLEMENTATION_CONFIG:
+    case Step::PUB_IMPLEMENTATION_VERSION:
+    case Step::PUB_IMPLEMENTATION_RESET_REASON:
+    case Step::PUB_IMPLEMENTATION_WIFI_LAST_DISCONNECT_REASON:
+    case Step::PUB_IMPLEMENTATION_MQTT_LAST_DISCONNECT_REASON:
+    case Step::PUB_IMPLEMENTATION_OTA_ENABLED:
+      _advertiseFirmware();
+      break;
+    case Step::PUB_NODES:
+      _advertiseLegacyNode();
+      break;
+    case Step::SUB_IMPLEMENTATION_OTA:
+    case Step::SUB_IMPLEMENTATION_RESET:
+    case Step::SUB_IMPLEMENTATION_CONFIG_SET:
+    case Step::SUB_SET:
+    case Step::SUB_BROADCAST:
+    case Step::PUB_READY:
+      _subscribeBeforeReady();
+      break;
+  }
+}
+
+void BootNormal::_advertiseIdentity() {
   uint16_t packetId;
   switch (_advertisementProgress.globalStep) {
     case AdvertisementProgress::GlobalStep::PUB_INIT:
@@ -1741,6 +1785,14 @@ void BootNormal::_advertise() {
       _advertisementProgress.globalStep = AdvertisementProgress::GlobalStep::PUB_STATS;
 #endif
       break;
+    default:
+      break;
+  }
+}
+
+void BootNormal::_advertiseFirmware() {
+  uint16_t packetId;
+  switch (_advertisementProgress.globalStep) {
     case AdvertisementProgress::GlobalStep::PUB_STATS:
       packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(PSTR("/$stats")), 1, true, "signal,uptime,uptimewifi,uptimemqtt,freeheap,mqttinbounddropped,mqttackdropped,mqttinboundmaxdepth,mqttackmaxdepth");
       if (packetId != 0) _advertisementProgress.globalStep = AdvertisementProgress::GlobalStep::PUB_STATS_INTERVAL;
@@ -1838,233 +1890,248 @@ void BootNormal::_advertise() {
 #endif
       }
       break;
-    case AdvertisementProgress::GlobalStep::PUB_NODES:
+    default:
+      break;
+  }
+}
+
+void BootNormal::_advertiseLegacyNode() {
+  uint16_t packetId;
+  if (_advertisementProgress.nodeStep == AdvertisementProgress::NodeStep::PUB_PROPERTIES_ATTRIBUTES) {
+    _advertiseLegacyProperty();
+    return;
+  }
+  HomieNode* node = HomieNode::nodes[_advertisementProgress.currentNodeIndex];
+  std::unique_ptr<char[]> subtopic = std::unique_ptr<char[]>(new (std::nothrow) char[1 + strlen(node->getId()) + 12 + 1]);  // /id/$properties
+  if (!subtopic) return;
+  switch (_advertisementProgress.nodeStep) {
+    case AdvertisementProgress::NodeStep::PUB_NAME:
+      strcpy_P(subtopic.get(), PSTR("/"));
+      strcat(subtopic.get(), node->getId());
+      strcat_P(subtopic.get(), PSTR("/$name"));
+      packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(subtopic.get()), 1, true, node->getName());
+      if (packetId != 0) _advertisementProgress.nodeStep = AdvertisementProgress::NodeStep::PUB_TYPE;
+      break;
+    case AdvertisementProgress::NodeStep::PUB_TYPE:
+      strcpy_P(subtopic.get(), PSTR("/"));
+      strcat(subtopic.get(), node->getId());
+      strcat_P(subtopic.get(), PSTR("/$type"));
+      packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(subtopic.get()), 1, true, node->getType());
+      if (packetId != 0) _advertisementProgress.nodeStep = AdvertisementProgress::NodeStep::PUB_ARRAY;
+      break;
+    case AdvertisementProgress::NodeStep::PUB_ARRAY:
     {
-      HomieNode* node = HomieNode::nodes[_advertisementProgress.currentNodeIndex];
-      std::unique_ptr<char[]> subtopic = std::unique_ptr<char[]>(new (std::nothrow) char[1 + strlen(node->getId()) + 12 + 1]);  // /id/$properties
-      if (!subtopic) return;
-      switch (_advertisementProgress.nodeStep) {
-        case AdvertisementProgress::NodeStep::PUB_NAME:
-          strcpy_P(subtopic.get(), PSTR("/"));
-          strcat(subtopic.get(), node->getId());
-          strcat_P(subtopic.get(), PSTR("/$name"));
-          packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(subtopic.get()), 1, true, node->getName());
-          if (packetId != 0) _advertisementProgress.nodeStep = AdvertisementProgress::NodeStep::PUB_TYPE;
-          break;
-        case AdvertisementProgress::NodeStep::PUB_TYPE:
-          strcpy_P(subtopic.get(), PSTR("/"));
-          strcat(subtopic.get(), node->getId());
-          strcat_P(subtopic.get(), PSTR("/$type"));
-          packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(subtopic.get()), 1, true, node->getType());
-          if (packetId != 0) _advertisementProgress.nodeStep = AdvertisementProgress::NodeStep::PUB_ARRAY;
-          break;
-        case AdvertisementProgress::NodeStep::PUB_ARRAY:
-        {
-          if (!node->isRange()) {
-            _advertisementProgress.nodeStep = AdvertisementProgress::NodeStep::PUB_PROPERTIES;
-            break;
-          }
-          strcpy_P(subtopic.get(), PSTR("/"));
-          strcat(subtopic.get(), node->getId());
-          strcat_P(subtopic.get(), PSTR("/$array"));
-          String arrayInfo;
-          arrayInfo.concat(node->getLower());
-          arrayInfo.concat("-");
-          arrayInfo.concat(node->getUpper());
+      if (!node->isRange()) {
+        _advertisementProgress.nodeStep = AdvertisementProgress::NodeStep::PUB_PROPERTIES;
+        break;
+      }
+      strcpy_P(subtopic.get(), PSTR("/"));
+      strcat(subtopic.get(), node->getId());
+      strcat_P(subtopic.get(), PSTR("/$array"));
+      String arrayInfo;
+      arrayInfo.concat(node->getLower());
+      arrayInfo.concat("-");
+      arrayInfo.concat(node->getUpper());
 
-          packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(subtopic.get()), 1, true, arrayInfo.c_str());
-          if (packetId != 0) {
-            _advertisementProgress.nodeStep = AdvertisementProgress::NodeStep::PUB_ARRAY_NODES;
-            _advertisementProgress.currentArrayNodeIndex = node->getLower();
-          }
-          break;
+      packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(subtopic.get()), 1, true, arrayInfo.c_str());
+      if (packetId != 0) {
+        _advertisementProgress.nodeStep = AdvertisementProgress::NodeStep::PUB_ARRAY_NODES;
+        _advertisementProgress.currentArrayNodeIndex = node->getLower();
+      }
+      break;
+    }
+    case AdvertisementProgress::NodeStep::PUB_ARRAY_NODES:
+    {
+      String id;
+      id.concat(node->getId());
+      id.concat("_");
+      id.concat(_advertisementProgress.currentArrayNodeIndex);
+      std::unique_ptr<char[]> arraySubtopic(new (std::nothrow) char[1 + strlen(id.c_str()) + strlen_P(PSTR("/$name")) + 1]);
+      if (!arraySubtopic) return;
+      strcpy_P(arraySubtopic.get(), PSTR("/"));
+      strcat(arraySubtopic.get(), id.c_str());
+      strcat_P(arraySubtopic.get(), PSTR("/$name"));
+      packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(arraySubtopic.get()), 1, true, id.c_str());
+      if (packetId != 0) {
+        if (_advertisementProgress.currentArrayNodeIndex < node->getUpper()) {
+          _advertisementProgress.currentArrayNodeIndex++;
+        } else {
+          _advertisementProgress.currentArrayNodeIndex = node->getLower();
+          _advertisementProgress.nodeStep = AdvertisementProgress::NodeStep::PUB_PROPERTIES;
         }
-        case AdvertisementProgress::NodeStep::PUB_ARRAY_NODES:
-        {
-          String id;
-          id.concat(node->getId());
-          id.concat("_");
-          id.concat(_advertisementProgress.currentArrayNodeIndex);
-          std::unique_ptr<char[]> arraySubtopic(new (std::nothrow) char[1 + strlen(id.c_str()) + strlen_P(PSTR("/$name")) + 1]);
-          if (!arraySubtopic) return;
-          strcpy_P(arraySubtopic.get(), PSTR("/"));
-          strcat(arraySubtopic.get(), id.c_str());
-          strcat_P(arraySubtopic.get(), PSTR("/$name"));
-          packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(arraySubtopic.get()), 1, true, id.c_str());
-          if (packetId != 0) {
-            if (_advertisementProgress.currentArrayNodeIndex < node->getUpper()) {
-              _advertisementProgress.currentArrayNodeIndex++;
-            } else {
-              _advertisementProgress.currentArrayNodeIndex = node->getLower();
-              _advertisementProgress.nodeStep = AdvertisementProgress::NodeStep::PUB_PROPERTIES;
-            }
-          }
-          break;
-        }
-        case AdvertisementProgress::NodeStep::PUB_PROPERTIES:
-        {
-          strcpy_P(subtopic.get(), PSTR("/"));
-          strcat(subtopic.get(), node->getId());
-          strcat_P(subtopic.get(), PSTR("/$properties"));
-          String properties;
-          for (Property* iProperty : node->getProperties()) {
-            properties.concat(iProperty->getId());
-            properties.concat(",");
-          }
-          if (node->getProperties().size() >= 1) properties.remove(properties.length() - 1);
-          packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(subtopic.get()), 1, true, properties.c_str());
-          if (packetId != 0) {
-            if (node->getProperties().size()) {
-              // There are properties of the node to be advertised
-              _advertisementProgress.nodeStep = AdvertisementProgress::NodeStep::PUB_PROPERTIES_ATTRIBUTES;
-              _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_NAME;
-              _advertisementProgress.currentPropertyIndex = 0;
-            } else {
-              // No properties of the node to be advertised
-              if (_advertisementProgress.currentNodeIndex < HomieNode::nodes.size() - 1) {
-                // There are nodes to be advertised
-                _advertisementProgress.currentNodeIndex++;
-                _advertisementProgress.nodeStep = AdvertisementProgress::NodeStep::PUB_NAME;
-                _advertisementProgress.currentPropertyIndex = 0;
-                _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_NAME;
-              } else {
-                // All nodes have been advertised
-                _advertisementProgress.globalStep = AdvertisementProgress::GlobalStep::SUB_IMPLEMENTATION_OTA;
-              }
-            }
-          }
-          break;
-        }
-        case AdvertisementProgress::NodeStep::PUB_PROPERTIES_ATTRIBUTES:
-        {
-          HomieNode* node = HomieNode::nodes[_advertisementProgress.currentNodeIndex];
-          Property* iProperty = node->getProperties()[_advertisementProgress.currentPropertyIndex];
-          std::unique_ptr<char[]> subtopic = std::unique_ptr<char[]>(new (std::nothrow) char[1 + strlen(node->getId()) + 1 + strlen(iProperty->getId()) + 10 + 1]);  // /nodeId/propId/$settable
-          if (!subtopic) return;
-          switch (_advertisementProgress.propertyStep) {
-            case AdvertisementProgress::PropertyStep::PUB_NAME:
-            {
-              const char* propertyName = iProperty->getName();
-#if HOMIE_CONVENTION_V4
-              // Homie 4.0.0 requires every property to advertise $name. Older
-              // sketches did not have to call setName(), so v4 mode falls back
-              // to the property id instead of making the sketch fail at boot.
-              if (!propertyName || propertyName[0] == '\0') propertyName = iProperty->getId();
-#endif
-              if (propertyName && (propertyName[0] != '\0')) {
-                strcpy_P(subtopic.get(), PSTR("/"));
-                strcat(subtopic.get(), node->getId());
-                strcat_P(subtopic.get(), PSTR("/"));
-                strcat(subtopic.get(), iProperty->getId());
-                strcat_P(subtopic.get(), PSTR("/$name"));
-                packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(subtopic.get()), 1, true, propertyName);
-                if (packetId != 0) _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_SETTABLE;
-              } else {
-                _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_SETTABLE;
-              }
-              break;
-            }
-            case AdvertisementProgress::PropertyStep::PUB_SETTABLE:
-              if (iProperty->isSettable()) {
-                strcpy_P(subtopic.get(), PSTR("/"));
-                strcat(subtopic.get(), node->getId());
-                strcat_P(subtopic.get(), PSTR("/"));
-                strcat(subtopic.get(), iProperty->getId());
-                strcat_P(subtopic.get(), PSTR("/$settable"));
-                packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(subtopic.get()), 1, true, "true");
-                if (packetId != 0) _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_RETAINED;
-              } else {
-                _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_RETAINED;
-              }
-              break;
-            case AdvertisementProgress::PropertyStep::PUB_RETAINED:
-              if (!iProperty->isRetained()) {
-                strcpy_P(subtopic.get(), PSTR("/"));
-                strcat(subtopic.get(), node->getId());
-                strcat_P(subtopic.get(), PSTR("/"));
-                strcat(subtopic.get(), iProperty->getId());
-                strcat_P(subtopic.get(), PSTR("/$retained"));
-                packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(subtopic.get()), 1, true, "false");
-                if (packetId != 0) _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_DATATYPE;
-              } else {
-                _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_DATATYPE;
-              }
-              break;
-            case AdvertisementProgress::PropertyStep::PUB_DATATYPE:
-            {
-              const char* datatype = ConventionValidation::advertisedDatatypeName(iProperty->getDatatype(), iProperty->getFormat());
-              if (ConventionValidation::shouldAdvertiseDatatype(iProperty->getDatatype())) {
-                strcpy_P(subtopic.get(), PSTR("/"));
-                strcat(subtopic.get(), node->getId());
-                strcat_P(subtopic.get(), PSTR("/"));
-                strcat(subtopic.get(), iProperty->getId());
-                strcat_P(subtopic.get(), PSTR("/$datatype"));
-                packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(subtopic.get()), 1, true, datatype);
-                if (packetId != 0) _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_UNIT;
-              } else {
-                _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_UNIT;
-              }
-              break;
-            }
-            case AdvertisementProgress::PropertyStep::PUB_UNIT:
-              if (iProperty->getUnit() && (iProperty->getUnit()[0] != '\0')) {
-                strcpy_P(subtopic.get(), PSTR("/"));
-                strcat(subtopic.get(), node->getId());
-                strcat_P(subtopic.get(), PSTR("/"));
-                strcat(subtopic.get(), iProperty->getId());
-                strcat_P(subtopic.get(), PSTR("/$unit"));
-                packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(subtopic.get()), 1, true, iProperty->getUnit());
-                if (packetId != 0) _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_FORMAT;
-              } else {
-                _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_FORMAT;
-              }
-              break;
-            case AdvertisementProgress::PropertyStep::PUB_FORMAT:
-            {
-              bool sent = false;
-              const char* datatype = ConventionValidation::advertisedDatatypeName(iProperty->getDatatype(), iProperty->getFormat());
-              if (ConventionValidation::shouldAdvertiseFormat(datatype, iProperty->getFormat())) {
-                strcpy_P(subtopic.get(), PSTR("/"));
-                strcat(subtopic.get(), node->getId());
-                strcat_P(subtopic.get(), PSTR("/"));
-                strcat(subtopic.get(), iProperty->getId());
-                strcat_P(subtopic.get(), PSTR("/$format"));
-                packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(subtopic.get()), 1, true, iProperty->getFormat());
-                if (packetId != 0) sent = true;
-              } else {
-                sent = true;
-              }
-
-              if (sent) {
-                if (_advertisementProgress.currentPropertyIndex < node->getProperties().size() - 1) {
-                  // Not all properties of the node have been advertised
-                  _advertisementProgress.currentPropertyIndex++;
-                  _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_NAME;
-                } else {
-                  // All properties of the node have been advertised
-                  if (_advertisementProgress.currentNodeIndex < HomieNode::nodes.size() - 1) {
-                    // Not all nodes have been advertised
-                    _advertisementProgress.currentNodeIndex++;
-                    _advertisementProgress.nodeStep = AdvertisementProgress::NodeStep::PUB_NAME;
-                    _advertisementProgress.currentPropertyIndex = 0;
-                    _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_NAME;
-                  } else {
-                    // All nodes have been advertised -> next global step
-                    _advertisementProgress.currentNodeIndex = 0;
-                    _advertisementProgress.nodeStep = AdvertisementProgress::NodeStep::PUB_NAME;
-                    _advertisementProgress.currentPropertyIndex = 0;
-                    _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_NAME;
-                    _advertisementProgress.globalStep = AdvertisementProgress::GlobalStep::SUB_IMPLEMENTATION_OTA;
-                  }
-                }
-              }
-              break;
-            }
+      }
+      break;
+    }
+    case AdvertisementProgress::NodeStep::PUB_PROPERTIES:
+    {
+      strcpy_P(subtopic.get(), PSTR("/"));
+      strcat(subtopic.get(), node->getId());
+      strcat_P(subtopic.get(), PSTR("/$properties"));
+      String properties;
+      for (Property* iProperty : node->getProperties()) {
+        properties.concat(iProperty->getId());
+        properties.concat(",");
+      }
+      if (node->getProperties().size() >= 1) properties.remove(properties.length() - 1);
+      packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(subtopic.get()), 1, true, properties.c_str());
+      if (packetId != 0) {
+        if (node->getProperties().size()) {
+          // There are properties of the node to be advertised
+          _advertisementProgress.nodeStep = AdvertisementProgress::NodeStep::PUB_PROPERTIES_ATTRIBUTES;
+          _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_NAME;
+          _advertisementProgress.currentPropertyIndex = 0;
+        } else {
+          // No properties of the node to be advertised
+          if (_advertisementProgress.currentNodeIndex < HomieNode::nodes.size() - 1) {
+            // There are nodes to be advertised
+            _advertisementProgress.currentNodeIndex++;
+            _advertisementProgress.nodeStep = AdvertisementProgress::NodeStep::PUB_NAME;
+            _advertisementProgress.currentPropertyIndex = 0;
+            _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_NAME;
+          } else {
+            // All nodes have been advertised
+            _advertisementProgress.globalStep = AdvertisementProgress::GlobalStep::SUB_IMPLEMENTATION_OTA;
           }
         }
       }
       break;
     }
+    case AdvertisementProgress::NodeStep::PUB_PROPERTIES_ATTRIBUTES:
+      break;  // Handled before allocating the node topic.
+  }
+}
+
+void BootNormal::_advertiseLegacyProperty() {
+  uint16_t packetId;
+  HomieNode* node = HomieNode::nodes[_advertisementProgress.currentNodeIndex];
+  Property* iProperty = node->getProperties()[_advertisementProgress.currentPropertyIndex];
+  std::unique_ptr<char[]> subtopic = std::unique_ptr<char[]>(new (std::nothrow) char[1 + strlen(node->getId()) + 1 + strlen(iProperty->getId()) + 10 + 1]);  // /nodeId/propId/$settable
+  if (!subtopic) return;
+  switch (_advertisementProgress.propertyStep) {
+    case AdvertisementProgress::PropertyStep::PUB_NAME:
+    {
+      const char* propertyName = iProperty->getName();
+#if HOMIE_CONVENTION_V4
+      // Homie 4.0.0 requires every property to advertise $name. Older
+      // sketches did not have to call setName(), so v4 mode falls back
+      // to the property id instead of making the sketch fail at boot.
+      if (!propertyName || propertyName[0] == '\0') propertyName = iProperty->getId();
+#endif
+      if (propertyName && (propertyName[0] != '\0')) {
+        strcpy_P(subtopic.get(), PSTR("/"));
+        strcat(subtopic.get(), node->getId());
+        strcat_P(subtopic.get(), PSTR("/"));
+        strcat(subtopic.get(), iProperty->getId());
+        strcat_P(subtopic.get(), PSTR("/$name"));
+        packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(subtopic.get()), 1, true, propertyName);
+        if (packetId != 0) _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_SETTABLE;
+      } else {
+        _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_SETTABLE;
+      }
+      break;
+    }
+    case AdvertisementProgress::PropertyStep::PUB_SETTABLE:
+      if (iProperty->isSettable()) {
+        strcpy_P(subtopic.get(), PSTR("/"));
+        strcat(subtopic.get(), node->getId());
+        strcat_P(subtopic.get(), PSTR("/"));
+        strcat(subtopic.get(), iProperty->getId());
+        strcat_P(subtopic.get(), PSTR("/$settable"));
+        packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(subtopic.get()), 1, true, "true");
+        if (packetId != 0) _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_RETAINED;
+      } else {
+        _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_RETAINED;
+      }
+      break;
+    case AdvertisementProgress::PropertyStep::PUB_RETAINED:
+      if (!iProperty->isRetained()) {
+        strcpy_P(subtopic.get(), PSTR("/"));
+        strcat(subtopic.get(), node->getId());
+        strcat_P(subtopic.get(), PSTR("/"));
+        strcat(subtopic.get(), iProperty->getId());
+        strcat_P(subtopic.get(), PSTR("/$retained"));
+        packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(subtopic.get()), 1, true, "false");
+        if (packetId != 0) _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_DATATYPE;
+      } else {
+        _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_DATATYPE;
+      }
+      break;
+    case AdvertisementProgress::PropertyStep::PUB_DATATYPE:
+    {
+      const char* datatype = ConventionValidation::advertisedDatatypeName(iProperty->getDatatype(), iProperty->getFormat());
+      if (ConventionValidation::shouldAdvertiseDatatype(iProperty->getDatatype())) {
+        strcpy_P(subtopic.get(), PSTR("/"));
+        strcat(subtopic.get(), node->getId());
+        strcat_P(subtopic.get(), PSTR("/"));
+        strcat(subtopic.get(), iProperty->getId());
+        strcat_P(subtopic.get(), PSTR("/$datatype"));
+        packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(subtopic.get()), 1, true, datatype);
+        if (packetId != 0) _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_UNIT;
+      } else {
+        _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_UNIT;
+      }
+      break;
+    }
+    case AdvertisementProgress::PropertyStep::PUB_UNIT:
+      if (iProperty->getUnit() && (iProperty->getUnit()[0] != '\0')) {
+        strcpy_P(subtopic.get(), PSTR("/"));
+        strcat(subtopic.get(), node->getId());
+        strcat_P(subtopic.get(), PSTR("/"));
+        strcat(subtopic.get(), iProperty->getId());
+        strcat_P(subtopic.get(), PSTR("/$unit"));
+        packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(subtopic.get()), 1, true, iProperty->getUnit());
+        if (packetId != 0) _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_FORMAT;
+      } else {
+        _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_FORMAT;
+      }
+      break;
+    case AdvertisementProgress::PropertyStep::PUB_FORMAT:
+    {
+      bool sent = false;
+      const char* datatype = ConventionValidation::advertisedDatatypeName(iProperty->getDatatype(), iProperty->getFormat());
+      if (ConventionValidation::shouldAdvertiseFormat(datatype, iProperty->getFormat())) {
+        strcpy_P(subtopic.get(), PSTR("/"));
+        strcat(subtopic.get(), node->getId());
+        strcat_P(subtopic.get(), PSTR("/"));
+        strcat(subtopic.get(), iProperty->getId());
+        strcat_P(subtopic.get(), PSTR("/$format"));
+        packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(subtopic.get()), 1, true, iProperty->getFormat());
+        if (packetId != 0) sent = true;
+      } else {
+        sent = true;
+      }
+
+      if (sent) {
+        if (_advertisementProgress.currentPropertyIndex < node->getProperties().size() - 1) {
+          // Not all properties of the node have been advertised
+          _advertisementProgress.currentPropertyIndex++;
+          _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_NAME;
+        } else {
+          // All properties of the node have been advertised
+          if (_advertisementProgress.currentNodeIndex < HomieNode::nodes.size() - 1) {
+            // Not all nodes have been advertised
+            _advertisementProgress.currentNodeIndex++;
+            _advertisementProgress.nodeStep = AdvertisementProgress::NodeStep::PUB_NAME;
+            _advertisementProgress.currentPropertyIndex = 0;
+            _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_NAME;
+          } else {
+            // All nodes have been advertised -> next global step
+            _advertisementProgress.currentNodeIndex = 0;
+            _advertisementProgress.nodeStep = AdvertisementProgress::NodeStep::PUB_NAME;
+            _advertisementProgress.currentPropertyIndex = 0;
+            _advertisementProgress.propertyStep = AdvertisementProgress::PropertyStep::PUB_NAME;
+            _advertisementProgress.globalStep = AdvertisementProgress::GlobalStep::SUB_IMPLEMENTATION_OTA;
+          }
+        }
+      }
+      break;
+    }
+  }
+}
+
+void BootNormal::_subscribeBeforeReady() {
+  uint16_t packetId;
+  switch (_advertisementProgress.globalStep) {
     case AdvertisementProgress::GlobalStep::SUB_IMPLEMENTATION_OTA:
       packetId = Interface::get().getMqttClient().subscribe(_prefixMqttTopic(PSTR("/$implementation/ota/firmware/+")), 1);
       if (packetId != 0) _advertisementProgress.globalStep = AdvertisementProgress::GlobalStep::SUB_IMPLEMENTATION_RESET;
@@ -2099,6 +2166,8 @@ void BootNormal::_advertise() {
     case AdvertisementProgress::GlobalStep::PUB_READY:
       packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(PSTR("/$state")), 1, true, "ready");
       if (packetId != 0) _advertisementProgress.done = true;
+      break;
+    default:
       break;
   }
 }
