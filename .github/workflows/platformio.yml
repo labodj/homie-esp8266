@@ -15,9 +15,35 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      docs-only: ${{ steps.changes.outputs.docs-only }}
       matrix: ${{ steps.select.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - name: Identify documentation changes
+        id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          # A new branch, a missing object or a failed diff must keep full coverage.
+          docs=false
+          range=
+          if [[ $GITHUB_EVENT_NAME == pull_request && -n "$PR_HEAD" ]]; then
+            range="$BASE...$PR_HEAD"
+          elif [[ $GITHUB_EVENT_NAME == push && $GITHUB_REF == refs/heads/* ]]; then
+            range="$BASE..$GITHUB_SHA"
+          fi
+          if [[ -n "$BASE" && -n "$range" ]] &&
+             git diff --no-renames --quiet "$range" -- . ':(exclude,glob)*.md' ':(exclude,glob)docs/**/*.md' &&
+             changed=$(git diff --no-renames --name-only "$range" -- .) && [[ -n "$changed" ]]; then
+            docs=true
+          fi
+          echo "docs-only=$docs" >> "$GITHUB_OUTPUT"
+
       - name: Select board profiles
         id: select
         env:
@@ -27,6 +53,7 @@ jobs:
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   platformio:
+    if: inputs.full || needs.boards.outputs.docs-only != 'true'
     needs: boards
     name: Build ${{ matrix.name }}
     runs-on: ubuntu-latest
