@@ -14,7 +14,7 @@ lib_compat_mode = strict
 build_flags =
   -D EMC_ALLOW_NOT_CONNECTED_PUBLISH=0
 lib_deps =
-  labodj/homie-v5 @ ^4.1.5
+  labodj/homie-v5 @ ^4.1.6
 ```
 
 On 4 MiB ESP32 boards, `min_spiffs.csv` provides two 1.875 MiB application
@@ -23,6 +23,16 @@ default 1.25 MiB slot. CI tests the official PlatformIO ESP32 9.0.0 platform wit
 It also covers Arduino 3 on platform 8.0.0 and Arduino 2 on platform 7.1.3.
 Choose the partition layout before the first USB flash: a firmware-only OTA
 update does not replace an existing partition table.
+
+If you switch between the official ESP32 platform and PioArduino, the two
+framework packages can collide in the shared PlatformIO directory. A missing
+`FRAMEWORK_DIR` during the PioArduino build is one symptom. To test PioArduino
+with a separate package directory, run the following from the project root in
+a POSIX shell. The first build downloads its own toolchain.
+
+```bash
+PLATFORMIO_CORE_DIR="$HOME/.platformio-pioarduino" pio run -e esp32dev
+```
 
 For unreleased changes, use the git URL dependency and pin it to a commit SHA
 instead of tracking the branch.
@@ -39,7 +49,7 @@ build_flags =
   -D PIO_FRAMEWORK_ARDUINO_LWIP2_LOW_MEMORY
   -D EMC_ALLOW_NOT_CONNECTED_PUBLISH=0
 lib_deps =
-  labodj/homie-v5 @ ^4.1.5
+  labodj/homie-v5 @ ^4.1.6
 ```
 
 `lib_compat_mode = strict` is recommended because the async networking

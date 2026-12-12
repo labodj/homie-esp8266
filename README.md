@@ -49,7 +49,7 @@ lib_compat_mode = strict
 build_flags =
   -D EMC_ALLOW_NOT_CONNECTED_PUBLISH=0
 lib_deps =
-  labodj/homie-v5 @ ^4.1.5
+  labodj/homie-v5 @ ^4.1.6
 ```
 
 This example uses the 4 MiB ESP32 DevKit layout with two application slots for OTA.
@@ -68,7 +68,7 @@ build_flags =
   -D PIO_FRAMEWORK_ARDUINO_LWIP2_LOW_MEMORY
   -D EMC_ALLOW_NOT_CONNECTED_PUBLISH=0
 lib_deps =
-  labodj/homie-v5 @ ^4.1.5
+  labodj/homie-v5 @ ^4.1.6
 ```
 
 `PIO_FRAMEWORK_ARDUINO_LWIP2_LOW_MEMORY` is useful for reliable OTA behavior on
