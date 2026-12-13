@@ -534,6 +534,31 @@ void BootNormal::setup() {
   _wifiReconnectTimer.activate();
 }
 
+void BootNormal::_notifyMqttReady() {
+  _uptimeMqtt.reset();
+  _markConnectivityHealthy();
+
+  Interface::get().ready = true;
+  if (Interface::get().led.enabled) Interface::get().getBlinker().stop();
+
+  Interface::get().getLogger() << F("✔ MQTT ready") << endl;
+  Interface::get().getLogger() << F("Triggering MQTT_READY event...") << endl;
+  const HomieEvent event = makeEvent(HomieEventType::MQTT_READY);
+  dispatchEvent(event);
+
+  for (HomieNode* iNode : HomieNode::nodes) {
+    iNode->onReadyToOperate();
+  }
+
+  if (!_setupFunctionCalled) {
+    Interface::get().getLogger() << F("Calling setup function...") << endl;
+    Interface::get().setupFunction();
+    _setupFunctionCalled = true;
+  }
+
+  _mqttConnectNotified = true;
+}
+
 void BootNormal::loop() {
   Boot::loop();
 
@@ -596,43 +621,19 @@ void BootNormal::loop() {
 
   _processPendingMqttMessages();
 
-  // here, we are connected to the broker
-
+  // Advertise before notifying the sketch. Reconnects repeat advertising
+  // and ready callbacks, while setup runs only once.
   if (!_advertisementProgress.done) {
     _advertise();
     return;
   }
 
   if (_otaOngoing) return;
-  // here, we finished the advertisement
 
   if (!_mqttConnectNotified) {
-    _uptimeMqtt.reset();
-    _markConnectivityHealthy();
-
-    Interface::get().ready = true;
-    if (Interface::get().led.enabled) Interface::get().getBlinker().stop();
-
-    Interface::get().getLogger() << F("✔ MQTT ready") << endl;
-    Interface::get().getLogger() << F("Triggering MQTT_READY event...") << endl;
-    const HomieEvent event = makeEvent(HomieEventType::MQTT_READY);
-    dispatchEvent(event);
-
-    for (HomieNode* iNode : HomieNode::nodes) {
-      iNode->onReadyToOperate();
-    }
-
-    if (!_setupFunctionCalled) {
-      Interface::get().getLogger() << F("Calling setup function...") << endl;
-      Interface::get().setupFunction();
-      _setupFunctionCalled = true;
-    }
-
-    _mqttConnectNotified = true;
+    _notifyMqttReady();
     return;
   }
-
-  // here, we have notified the sketch we are ready
 
   if (_mqttOfflineAck.id() == 0 && Interface::get().flaggedForSleep) {
     Interface::get().getLogger() << F("Device in preparation to sleep...") << endl;

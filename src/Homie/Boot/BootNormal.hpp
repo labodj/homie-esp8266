@@ -340,6 +340,7 @@ class BootNormal : public Boot {
   size_t _estimateV5DescriptionLength() const;
   uint32_t _computeV5DescriptionVersion() const;
   uint16_t _publishV5Description();
+  void _notifyMqttReady();
   void _advertise();
   void _advertiseIdentity();
   void _advertiseFirmware();
