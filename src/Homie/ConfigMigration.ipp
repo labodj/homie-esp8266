@@ -6,7 +6,7 @@ namespace {
 // Keep the original bytes for readback. Validate a mutable copy using exactly
 // the same zero-copy ArduinoJson capacity and settings checks as Config::load.
 size_t readMigrationConfig(const char* path, char* bytes) {
-  File file = SPIFFS.open(path, "r");
+  File file = legacySpiffs.open(path, "r");
   if (!file) return 0;
   const size_t size = file.size();
   if (!size || size >= MAX_JSON_CONFIG_FILE_SIZE || file.readBytes(bytes, size) != size) return 0;
@@ -31,9 +31,9 @@ bool Config::_migrateSpiffsToLittleFs() {
   // Migration is opt-in; probing SPIFFS must never format an unreadable partition.
 #ifdef ESP8266
   FSInfo spiffsInfo;
-  if (!SPIFFS.setConfig(SPIFFSConfig(false)) && !SPIFFS.info(spiffsInfo)) return false;
+  if (!legacySpiffs.setConfig(SPIFFSConfig(false)) && !legacySpiffs.info(spiffsInfo)) return false;
 #endif
-  if (!SPIFFS.begin()) {
+  if (!legacySpiffs.begin()) {
     Interface::get().getLogger() << F("! No mountable SPIFFS filesystem found for migration") << endl;
     return false;
   }
@@ -42,7 +42,7 @@ bool Config::_migrateSpiffsToLittleFs() {
   size_t configSize = readMigrationConfig(CONFIG_FILE_PATH, configBuffer);
   if (!configSize) configSize = readMigrationConfig(CONFIG_BACKUP_FILE_PATH, configBuffer);
   if (!configSize) {
-    SPIFFS.end();
+    legacySpiffs.end();
     Interface::get().getLogger() << F("✖ SPIFFS migration stopped: no complete, valid configuration found") << endl;
     return false;
   }
@@ -52,7 +52,7 @@ bool Config::_migrateSpiffsToLittleFs() {
   bool nextModePresent = false;
   char nextModeBuffer[8];
   size_t nextModeSize = 0;
-  File nextModeFile = SPIFFS.open(CONFIG_NEXT_BOOT_MODE_FILE_PATH, "r");
+  File nextModeFile = legacySpiffs.open(CONFIG_NEXT_BOOT_MODE_FILE_PATH, "r");
   if (nextModeFile) {
     nextModeSize = nextModeFile.size();
     if (nextModeSize > 0 && nextModeSize < sizeof(nextModeBuffer)) {
@@ -61,8 +61,8 @@ bool Config::_migrateSpiffsToLittleFs() {
     nextModeFile.close();
   }
 
-  const bool uiBundlePresent = SPIFFS.exists(CONFIG_UI_BUNDLE_PATH);
-  SPIFFS.end();
+  const bool uiBundlePresent = legacySpiffs.exists(CONFIG_UI_BUNDLE_PATH);
+  legacySpiffs.end();
 
   // SPIFFS and LittleFS use the same flash partition in the migration image.
   // Once LittleFS is formatted the old SPIFFS contents are gone, so only small,

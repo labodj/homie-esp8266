@@ -28,6 +28,7 @@ struct Volume : Filesystem {
   unsigned formats = 0;
   bool format() { ++formats; files.clear(); return true; }
 } SPIFFS, HOMIE_FS;
+static constexpr auto& legacySpiffs = SPIFFS;
 using File = Filesystem::File;
 struct Interface {
   static Interface& get() { static Interface instance; return instance; }

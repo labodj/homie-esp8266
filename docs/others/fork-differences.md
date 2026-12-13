@@ -170,8 +170,12 @@ kept compatible with Homie 3.0.1.
 
 ## Filesystem selection and migration
 
-SPIFFS is still the default to protect deployed devices. LittleFS is selected
-only when the consumer builds with:
+SPIFFS remains the default so existing devices can read their configuration.
+The ESP8266 core deprecates SPIFFS. Homie limits the diagnostic exception to
+one reference to the original volume, shared by normal use and migration.
+LittleFS-only builds omit that reference.
+
+Select LittleFS with the following options:
 
 ```ini
 board_build.filesystem = littlefs
