@@ -16,6 +16,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       docs-only: ${{ steps.changes.outputs.docs-only }}
+      stable: ${{ steps.platform.outputs.digest }}
       matrix: ${{ steps.select.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -43,6 +44,16 @@ jobs:
             docs=true
           fi
           echo "docs-only=$docs" >> "$GITHUB_OUTPUT"
+      - name: Identify the pioarduino stable archive
+        id: platform
+        continue-on-error: true
+        if: inputs.full || steps.changes.outputs.docs-only != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          digest=$(gh api repos/pioarduino/platform-espressif32/releases/tags/stable --jq '.assets[] | select(.name == "platform-espressif32.zip") | .digest')
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "digest=${digest#sha256:}" >> "$GITHUB_OUTPUT"
 
       - name: Select board profiles
         id: select
@@ -68,21 +79,42 @@ jobs:
           python-version: "3.12"
       - name: Install PlatformIO
         run: python -m pip install -r .github/requirements.txt
-      - name: Build Ping example
+      - name: Select a separate cache for each toolchain
+        id: toolchain
         env:
           PLATFORM: ${{ matrix.platform }}
           BOARD: ${{ matrix.board }}
+          STABLE: ${{ needs.boards.outputs.stable }}
+        run: |
+          if [[ -z "$PLATFORM" ]]; then
+            STABLE=
+            PLATFORM=platformio/espressif8266@4.2.1
+            if [[ "$BOARD" == esp32* ]]; then
+              PLATFORM=platformio/espressif32@9.0.0
+            fi
+          elif [[ "$PLATFORM" == stable ]]; then
+            PLATFORM=https://github.com/pioarduino/platform-espressif32/releases/download/stable/platform-espressif32.zip
+          else
+            STABLE=
+          fi
+          echo "platform=$PLATFORM" >> "$GITHUB_OUTPUT"
+          key=$(printf '%s' "$PLATFORM ${BOARD} ${STABLE}" | sha256sum)
+          echo "key=${key%% *}" >> "$GITHUB_OUTPUT"
+      - name: Cache PlatformIO toolchains
+        if: matrix.platform != 'stable' || needs.boards.outputs.stable != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.platformio/packages
+            ~/.platformio/platforms
+          key: ${{ runner.os }}-${{ runner.arch }}-pio-${{ hashFiles('.github/requirements.txt') }}-${{ steps.toolchain.outputs.key }}
+      - name: Build Ping example
+        env:
+          PLATFORM: ${{ steps.toolchain.outputs.platform }}
+          BOARD: ${{ matrix.board }}
           PLATFORMIO_BUILD_FLAGS: ${{ matrix.build_flags }}
         run: |
-          args=(--lib=. --board "$BOARD" -O "lib_compat_mode=strict")
-          if [[ "$PLATFORM" == stable ]]; then
-            PLATFORM=https://github.com/pioarduino/platform-espressif32/releases/download/stable/platform-espressif32.zip
-          fi
-          if [[ -n "$PLATFORM" ]]; then
-            args+=(-O "platform=$PLATFORM")
-          elif [ "$BOARD" = "esp32dev" ]; then
-            args+=(-O "platform=platformio/espressif32@9.0.0")
-          fi
+          args=(--lib=. --board "$BOARD" -O "lib_compat_mode=strict" -O "platform=$PLATFORM")
           if [[ "$BOARD" == esp32* ]]; then
             args+=(-O "board_build.partitions=min_spiffs.csv")
           fi
