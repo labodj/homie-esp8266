@@ -7,6 +7,39 @@ void BootNormal::_onMqttPublish(uint16_t id) {
 }
 
 #if HOMIE_PENDING_MQTT_MESSAGE_PREALLOCATED
+bool BootNormal::__splitTopicFixed(char* topic, std::array<char*, PENDING_MQTT_MESSAGE_MAX_TOPIC_LEVELS>& topicLevels, uint8_t& topicLevelsCount) {
+  if (strlen(topic) < _mqttRootTopicLength || strncmp(topic, _mqttRootTopic.get(), _mqttRootTopicLength) != 0) {
+    topicLevelsCount = 0;
+    return false;
+  }
+  char* afterBaseTopic = topic + _mqttRootTopicLength;
+
+  size_t levelsCount = 1;
+  const size_t afterBaseTopicLength = strlen(afterBaseTopic);
+  for (size_t i = 0; i < afterBaseTopicLength; i++) {
+    if (afterBaseTopic[i] == '/') levelsCount++;
+  }
+
+  if (levelsCount > PENDING_MQTT_MESSAGE_MAX_TOPIC_LEVELS) {
+    topicLevelsCount = 0;
+    return false;
+  }
+
+  const char* delimiter = "/";
+  uint8_t topicLevelIndex = 0;
+  char* saveptr = nullptr;
+
+  char* token = strtok_r(afterBaseTopic, delimiter, &saveptr);
+  while (token != nullptr) {
+    topicLevels[topicLevelIndex++] = token;
+
+    token = strtok_r(nullptr, delimiter, &saveptr);
+  }
+
+  topicLevelsCount = topicLevelIndex;
+  return true;
+}
+
 bool BootNormal::__fillPreallocatedPayloadBuffer(const uint8_t* payload, size_t len, size_t index, size_t total) {
   if (total > PENDING_MQTT_MESSAGE_MAX_PAYLOAD_LENGTH || index > total || len > total - index) {
     incrementDropCounters(_pendingMqttMessagesDropped, _pendingMqttMessagesDroppedTotal);

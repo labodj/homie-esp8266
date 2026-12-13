@@ -99,6 +99,18 @@ build_flags =
   -D HOMIE_PENDING_MQTT_MESSAGE_MAX_TOPIC_LEVELS=12
 ```
 
+Preallocation reserves a topic and payload buffer for each queue slot. The
+foreground handler also copies one message onto the loop stack so it can release
+the queue lock before calling application code. Increasing queue depth costs
+static RAM. The foreground handler uses one stack pointer per configured
+topic level instead of allocating a pointer table on each dispatch. Increasing
+the topic, payload or level limits increases stack use during message handling.
+
+If an ESP32 reports a `loopTask` stack canary failure, check the loop stack
+high-water mark with the same compiler flags and queue settings as the deployed
+firmware. Include startup, discovery, reconnection and maximum-size messages.
+The RAM percentage printed by PlatformIO cannot show the peak stack use.
+
 Oversized messages are rejected and counted as inbound drops.
 
 Keep `Homie.loop()` frequent; increasing the queue only absorbs bursts.

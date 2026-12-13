@@ -72,7 +72,11 @@ bool Config::_loadFile(const char* path) {
   configFile.close();
   if (configRead != configSize) return false;
   buf[configSize] = '\0';
+  return _parseConfig(buf);
+}
 
+// File operations and JSON validation use separate stack frames on small targets.
+__attribute__((noinline)) bool Config::_parseConfig(char* buf) {
   StaticJsonDocument<MAX_JSON_CONFIG_ARDUINOJSON_BUFFER_SIZE> jsonDoc;
   if (deserializeJson(jsonDoc, buf) != DeserializationError::Ok || !jsonDoc.is<JsonObject>()) {
     Interface::get().getLogger() << F("✖ Invalid JSON in the config file") << endl;
@@ -206,60 +210,19 @@ HomieBootMode Config::getHomieBootModeOnNextBoot() {
 bool Config::write(const JsonObject config) {
   if (_recoveryFailed) return false;
   if (!_filesystemBegin() || !_ensureFilesystemDirectories()) return false;
-  if (!Validation::validateConfig(config).valid || measureJson(config) >= MAX_JSON_CONFIG_FILE_SIZE) return false;
   String serialized;
-  const size_t size = measureJson(config);
-  if (serializeJson(config, serialized) != size || serialized.length() != size) return false;
+  return serializeConfig(config, serialized) && _storeConfig(serialized);
+}
+
+bool Config::_storeConfig(const String& serialized) {
   return ConfigFile::write(HOMIE_FS, CONFIG_FILE_PATH, CONFIG_TEMP_FILE_PATH,
-                           CONFIG_BACKUP_FILE_PATH, serialized.c_str(), size);
+                           CONFIG_BACKUP_FILE_PATH, serialized.c_str(), serialized.length());
 }
 
 bool Config::patch(const char* patch) {
-  if (_recoveryFailed) return false;
-  if (!_filesystemBegin()) { return false; }
-
-  StaticJsonDocument<MAX_JSON_CONFIG_ARDUINOJSON_BUFFER_SIZE> patchJsonDoc;
-
-  if (deserializeJson(patchJsonDoc, patch) != DeserializationError::Ok || !patchJsonDoc.is<JsonObject>()) {
-    Interface::get().getLogger() << F("✖ Invalid or too big JSON") << endl;
-    return false;
-  }
-
-  JsonObject patchObject = patchJsonDoc.as<JsonObject>();
-  File configFile = HOMIE_FS.open(CONFIG_FILE_PATH, "r");
-  if (!configFile) {
-    Interface::get().getLogger() << F("✖ Cannot open config file") << endl;
-    return false;
-  }
-
-  size_t configSize = configFile.size();
-
-  if (configSize >= MAX_JSON_CONFIG_FILE_SIZE) return false;
-
-  char configJson[MAX_JSON_CONFIG_FILE_SIZE];
-  const size_t configRead = configFile.readBytes(configJson, configSize);
-  configFile.close();
-  if (configRead != configSize) return false;
-  configJson[configSize] = '\0';
-
-  StaticJsonDocument<MAX_JSON_CONFIG_ARDUINOJSON_BUFFER_SIZE> configJsonDoc;
-  if (deserializeJson(configJsonDoc, configJson) != DeserializationError::Ok || !configJsonDoc.is<JsonObject>()) return false;
-  JsonObject configObject = configJsonDoc.as<JsonObject>();
-
-  _patchJsonObject(configObject, patchObject);
-  if (configJsonDoc.overflowed()) return false;
-  // mqtt.effective_base_topic is published for diagnostics only. If a consumer
-  // echoes $implementation/config into /config/set, keep the persisted config
-  // clean and let the advertiser regenerate the value from mqtt.base_topic.
-  configObject["mqtt"].as<JsonObject>().remove("effective_base_topic");
-
-  ConfigValidationResult configValidationResult = Validation::validateConfig(configObject);
-  if (!configValidationResult.valid) {
-    Interface::get().getLogger() << F("✖ Config file is not valid, reason: ") << configValidationResult.reason << endl;
-    return false;
-  }
-
-  return write(configObject);
+  if (_recoveryFailed || !_filesystemBegin()) return false;
+  String serialized;
+  return _serializePatch(patch, serialized) && _ensureFilesystemDirectories() && _storeConfig(serialized);
 }
 
 bool Config::isValid() const {

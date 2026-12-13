@@ -297,42 +297,6 @@ void appendV5NodeName(String& output, const HomieNode* node, uint16_t rangeIndex
     output.concat(rangeIndex);
   }
 }
-
-std::unique_ptr<char[]> buildV5AdvertisedSafeConfigFile(const char* safeConfigFile) {
-  if (!safeConfigFile) return nullptr;
-
-  const char* configuredBaseTopic = Interface::get().getConfig().get().mqtt.baseTopic;
-  const size_t effectiveBaseTopicLength = Helpers::mqttRootTopicLength(configuredBaseTopic);
-  std::unique_ptr<char[]> effectiveBaseTopic(new (std::nothrow) char[effectiveBaseTopicLength + 1]);
-  if (!effectiveBaseTopic) return nullptr;
-  Helpers::buildMqttRootTopic(effectiveBaseTopic.get(), configuredBaseTopic);
-
-  // $implementation/config mirrors the saved config, but this diagnostic field
-  // must describe the runtime MQTT root after the Homie v5 "/5/" segment has
-  // been applied. Build a temporary JSON payload so config.json stays unchanged.
-  const size_t capacity = MAX_JSON_CONFIG_ARDUINOJSON_BUFFER_SIZE
-                        + JSON_OBJECT_SIZE(1)
-                        + strlen(safeConfigFile)
-                        + effectiveBaseTopicLength
-                        + 32;
-  DynamicJsonDocument advertisedConfig(capacity);
-  DeserializationError error = deserializeJson(advertisedConfig, safeConfigFile);
-  if (error != DeserializationError::Ok || !advertisedConfig.is<JsonObject>()) {
-    return nullptr;
-  }
-
-  JsonObject root = advertisedConfig.as<JsonObject>();
-  JsonObject mqtt = root["mqtt"].as<JsonObject>();
-  if (mqtt.isNull()) mqtt = root.createNestedObject("mqtt");
-  mqtt["effective_base_topic"] = effectiveBaseTopic.get();
-  if (advertisedConfig.overflowed()) return nullptr;
-
-  const size_t advertisedConfigLength = measureJson(advertisedConfig) + 1;
-  std::unique_ptr<char[]> advertisedConfigString(new (std::nothrow) char[advertisedConfigLength]);
-  if (!advertisedConfigString) return nullptr;
-  serializeJson(advertisedConfig, advertisedConfigString.get(), advertisedConfigLength);
-  return advertisedConfigString;
-}
 #endif
 }  // namespace
 
@@ -680,81 +644,71 @@ void BootNormal::loop() {
 #endif
   }
 
-  if (_statsTimer.check()) {
-    char statsIntervalStr[5 + 1];
-    utoa(Interface::get().getConfig().get().deviceStatsInterval, statsIntervalStr, 10);
-    Interface::get().getLogger() << F("〽 Sending statistics...") << endl;
-    Interface::get().getLogger() << F("  • Interval: ") << statsIntervalStr << F("s") << endl;
-    uint16_t intervalPacketId = Interface::get().getMqttClient().publish(_prefixMqttTopic(PSTR("/$stats/interval")), 1, true, statsIntervalStr);
+  if (_statsTimer.check()) _publishStats();
+  Interface::get().loopFunction();
+}
 
-    uint8_t quality = Helpers::rssiToPercentage(WiFi.RSSI());
-    char qualityStr[3 + 1];
-    itoa(quality, qualityStr, 10);
-    Interface::get().getLogger() << F("  • Wi-Fi signal quality: ") << qualityStr << F("%") << endl;
-    uint16_t signalPacketId = Interface::get().getMqttClient().publish(_prefixMqttTopic(PSTR("/$stats/signal")), 1, true, qualityStr);
+// Keep statistics out of the stack frame used by discovery and MQTT callbacks.
+__attribute__((noinline)) void BootNormal::_publishStats() {
+  // publish() copies the payload before returning. Reuse one buffer and try
+  // every counter even if the client refuses an earlier one.
+  char value[21];
+  bool allQueued = true;
+  const auto publish = [&](PGM_P suffix) {
+    if (!Interface::get().getMqttClient().publish(_prefixMqttTopic(suffix), 1, true, value)) allQueued = false;
+  };
 
-    _uptime.update();
-    _uptimeWifi.update();
-    _uptimeMqtt.update();
-    char statusStr[20 + 1];
-    itoa(_uptime.getSeconds(), statusStr, 10);
-    Interface::get().getLogger() << F("  • Uptime: ") << statusStr << F("s") << endl;
-    uint16_t uptimePacketId = Interface::get().getMqttClient().publish(_prefixMqttTopic(PSTR("/$stats/uptime")), 1, true, statusStr);
+  auto& logger = Interface::get().getLogger();
+  utoa(Interface::get().getConfig().get().deviceStatsInterval, value, 10);
+  logger << F("〽 Sending statistics...") << endl;
+  logger << F("  • Interval: ") << value << F("s") << endl;
+  publish(PSTR("/$stats/interval"));
 
-    itoa(_uptimeWifi.getSeconds(), statusStr, 10);
-    uint16_t uptimeWifiPacketId = Interface::get().getMqttClient().publish(_prefixMqttTopic(PSTR("/$stats/uptimewifi")), 1, true, statusStr);
+  itoa(Helpers::rssiToPercentage(WiFi.RSSI()), value, 10);
+  logger << F("  • Wi-Fi signal quality: ") << value << F("%") << endl;
+  publish(PSTR("/$stats/signal"));
 
-    itoa(_uptimeMqtt.getSeconds(), statusStr, 10);
-    uint16_t uptimeMqttPacketId = Interface::get().getMqttClient().publish(_prefixMqttTopic(PSTR("/$stats/uptimemqtt")), 1, true, statusStr);
+  _uptime.update();
+  _uptimeWifi.update();
+  _uptimeMqtt.update();
+  itoa(_uptime.getSeconds(), value, 10);
+  logger << F("  • Uptime: ") << value << F("s") << endl;
+  publish(PSTR("/$stats/uptime"));
+  itoa(_uptimeWifi.getSeconds(), value, 10);
+  publish(PSTR("/$stats/uptimewifi"));
+  itoa(_uptimeMqtt.getSeconds(), value, 10);
+  publish(PSTR("/$stats/uptimemqtt"));
 
-    uint32_t freeHeap = ESP.getFreeHeap();
-    char freeHeapStr[20 + 1];
-    utoa(freeHeap, freeHeapStr, 10);
-    Interface::get().getLogger() << F("  • FreeHeap: ") << freeHeapStr << F("b") << endl;
-    uint16_t freeHeapPacketId = Interface::get().getMqttClient().publish(_prefixMqttTopic(PSTR("/$stats/freeheap")), 1, true, freeHeapStr);
+  utoa(ESP.getFreeHeap(), value, 10);
+  logger << F("  • FreeHeap: ") << value << F("b") << endl;
+  publish(PSTR("/$stats/freeheap"));
 
-    const uint32_t inboundDroppedTotal = readCounter(_pendingMqttMessagesDroppedTotal);
-    const uint32_t ackDroppedTotal = readCounter(_pendingMqttAcksDroppedTotal);
-    char droppedStr[10 + 1];
-    utoa(inboundDroppedTotal, droppedStr, 10);
-    uint16_t inboundDroppedPacketId = Interface::get().getMqttClient().publish(_prefixMqttTopic(PSTR("/$stats/mqttinbounddropped")), 1, true, droppedStr);
+  const uint32_t inboundDroppedTotal = readCounter(_pendingMqttMessagesDroppedTotal);
+  const uint32_t ackDroppedTotal = readCounter(_pendingMqttAcksDroppedTotal);
+  utoa(inboundDroppedTotal, value, 10);
+  publish(PSTR("/$stats/mqttinbounddropped"));
+  utoa(ackDroppedTotal, value, 10);
+  publish(PSTR("/$stats/mqttackdropped"));
 
-    utoa(ackDroppedTotal, droppedStr, 10);
-    uint16_t ackDroppedPacketId = Interface::get().getMqttClient().publish(_prefixMqttTopic(PSTR("/$stats/mqttackdropped")), 1, true, droppedStr);
+  const uint8_t inboundMaxDepth = readCounter(_pendingMqttMessageMaxDepth);
+  const uint8_t ackMaxDepth = readCounter(_pendingMqttAckMaxDepth);
+  utoa(inboundMaxDepth, value, 10);
+  publish(PSTR("/$stats/mqttinboundmaxdepth"));
+  utoa(ackMaxDepth, value, 10);
+  publish(PSTR("/$stats/mqttackmaxdepth"));
 
-    const uint8_t inboundMaxDepth = readCounter(_pendingMqttMessageMaxDepth);
-    const uint8_t ackMaxDepth = readCounter(_pendingMqttAckMaxDepth);
-    char depthStr[3 + 1];
-    utoa(inboundMaxDepth, depthStr, 10);
-    uint16_t inboundMaxDepthPacketId = Interface::get().getMqttClient().publish(_prefixMqttTopic(PSTR("/$stats/mqttinboundmaxdepth")), 1, true, depthStr);
-
-    utoa(ackMaxDepth, depthStr, 10);
-    uint16_t ackMaxDepthPacketId = Interface::get().getMqttClient().publish(_prefixMqttTopic(PSTR("/$stats/mqttackmaxdepth")), 1, true, depthStr);
-
-    if (inboundDroppedTotal != 0 || ackDroppedTotal != 0) {
-      Interface::get().getLogger() << F("  • MQTT drops: inbound=") << inboundDroppedTotal
-                                   << F(", ack=") << ackDroppedTotal << endl;
-    }
-    if (inboundMaxDepth != 0 || ackMaxDepth != 0) {
-      Interface::get().getLogger() << F("  • MQTT queue max depth: inbound=") << inboundMaxDepth
-                                   << F(", ack=") << ackMaxDepth << endl;
-    }
-
-    if (intervalPacketId != 0
-        && signalPacketId != 0
-        && uptimePacketId != 0
-        && uptimeWifiPacketId != 0
-        && uptimeMqttPacketId != 0
-        && freeHeapPacketId != 0
-        && inboundDroppedPacketId != 0
-        && ackDroppedPacketId != 0
-        && inboundMaxDepthPacketId != 0
-        && ackMaxDepthPacketId != 0) _statsTimer.tick();
-    const HomieEvent event = makeEvent(HomieEventType::SENDING_STATISTICS);
-    dispatchEvent(event);
+  if (inboundDroppedTotal != 0 || ackDroppedTotal != 0) {
+    logger << F("  • MQTT drops: inbound=") << inboundDroppedTotal
+           << F(", ack=") << ackDroppedTotal << endl;
+  }
+  if (inboundMaxDepth != 0 || ackMaxDepth != 0) {
+    logger << F("  • MQTT queue max depth: inbound=") << inboundMaxDepth
+           << F(", ack=") << ackMaxDepth << endl;
   }
 
-  Interface::get().loopFunction();
+  if (allQueued) _statsTimer.tick();
+  const HomieEvent event = makeEvent(HomieEventType::SENDING_STATISTICS);
+  dispatchEvent(event);
 }
 
 void BootNormal::_prefixMqttTopic() {
@@ -1102,30 +1056,40 @@ void BootNormal::_flushPendingMqttMessages() {
 }
 
 void BootNormal::_handleQueuedMqttMessage(char* topic, char* payload, size_t payloadLength, const espMqttClientTypes::MessageProperties& properties) {
-  std::unique_ptr<char*[]> topicLevels;
   uint8_t topicLevelsCount = 0;
-  if (!__splitTopic(topic, topicLevels, topicLevelsCount)) {
+#if HOMIE_PENDING_MQTT_MESSAGE_PREALLOCATED
+  // The async callback can already be parsing the next topic.
+  std::array<char*, PENDING_MQTT_MESSAGE_MAX_TOPIC_LEVELS> storage;
+  const bool valid = __splitTopicFixed(topic, storage, topicLevelsCount);
+  char** topicLevels = storage.data();
+#else
+  std::unique_ptr<char*[]> storage;
+  const bool valid = __splitTopic(topic, storage, topicLevelsCount);
+  char** topicLevels = storage.get();
+#endif
+  if (!valid) {
     incrementDropCounters(_pendingMqttMessagesDropped, _pendingMqttMessagesDroppedTotal);
     return;
   }
   if (topicLevelsCount == 0) return;
 
-  if (__handleBroadcasts(topic, payload, properties, payloadLength, 0, payloadLength, topicLevels.get(), topicLevelsCount))
+  if (__handleBroadcasts(topic, payload, properties, payloadLength, 0, payloadLength, topicLevels, topicLevelsCount))
     return;
 
-  if (strcmp(topicLevels.get()[0], Interface::get().getConfig().get().deviceId) != 0)
+  if (strcmp(topicLevels[0], Interface::get().getConfig().get().deviceId) != 0)
     return;
 
-  if (__handleResets(topic, payload, properties, payloadLength, 0, payloadLength, topicLevels.get(), topicLevelsCount))
+  if (__handleResets(topic, payload, properties, payloadLength, 0, payloadLength, topicLevels, topicLevelsCount))
     return;
 
-  if (__handleConfig(topic, payload, properties, payloadLength, 0, payloadLength, topicLevels.get(), topicLevelsCount))
+  if (__handleConfig(topic, payload, properties, payloadLength, 0, payloadLength, topicLevels, topicLevelsCount))
     return;
 
-  __handleNodeProperty(topic, payload, properties, payloadLength, 0, payloadLength, topicLevels.get(), topicLevelsCount);
+  __handleNodeProperty(topic, payload, properties, payloadLength, 0, payloadLength, topicLevels, topicLevelsCount);
 }
 
-void BootNormal::_processPendingMqttMessages() {
+// LTO must not reserve the MQTT message copies while advertising over LittleFS.
+__attribute__((noinline)) void BootNormal::_processPendingMqttMessages() {
   uint8_t processedMessages = 0;
   while (processedMessages < PENDING_MQTT_MESSAGES_PER_LOOP_LIMIT) {
 #if HOMIE_PENDING_MQTT_MESSAGE_PREALLOCATED
@@ -1316,7 +1280,8 @@ void BootNormal::_handleWifiDisconnected(int32_t reason) {
   _wifiReconnectTimer.activate();
 }
 
-void BootNormal::_wifiConnect() {
+// The static IP and DNS address objects are needed only while connecting.
+__attribute__((noinline)) void BootNormal::_wifiConnect() {
   if (Interface::get().disable || _wifiGotIp || _wifiConnectInProgress) return;
   if (_isWifiConnected()) {
     _handleWifiConnected(WiFi.localIP(), WiFi.subnetMask(), WiFi.gatewayIP());
@@ -1825,15 +1790,17 @@ void BootNormal::_advertiseFirmware() {
       break;
     case AdvertisementProgress::GlobalStep::PUB_IMPLEMENTATION_CONFIG:
     {
-      char* safeConfigFile = Interface::get().getConfig().getSafeConfigFile();
+      const auto& config = Interface::get().getConfig();
 #if HOMIE_CONVENTION_V5
-      std::unique_ptr<char[]> advertisedSafeConfigFile = buildV5AdvertisedSafeConfigFile(safeConfigFile);
-      const char* safeConfigPayload = advertisedSafeConfigFile ? advertisedSafeConfigFile.get() : safeConfigFile;
+      // The configured base includes space for NUL. The longest suffix is "/5/".
+      char effectiveBaseTopic[MAX_MQTT_BASE_TOPIC_LENGTH + 3];
+      Helpers::buildMqttRootTopic(effectiveBaseTopic, config.get().mqtt.baseTopic);
+      std::unique_ptr<char[]> payload(config.getSafeConfigFile(effectiveBaseTopic));
 #else
-      const char* safeConfigPayload = safeConfigFile;
+      std::unique_ptr<char[]> payload(config.getSafeConfigFile());
 #endif
-      packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(PSTR("/$implementation/config")), 1, true, safeConfigPayload);
-      delete[] safeConfigFile;
+      if (!payload) return;
+      packetId = Interface::get().getMqttClient().publish(_prefixMqttTopic(PSTR("/$implementation/config")), 1, true, payload.get());
       if (packetId != 0) _advertisementProgress.globalStep = AdvertisementProgress::GlobalStep::PUB_IMPLEMENTATION_VERSION;
       break;
     }
@@ -2342,44 +2309,6 @@ bool BootNormal::__splitTopic(char* topic, std::unique_ptr<char*[]>& topicLevels
   topicLevelsCount = topicLevelIndex;
   return true;
 }
-
-#if HOMIE_PENDING_MQTT_MESSAGE_PREALLOCATED
-bool BootNormal::__splitTopicFixed(char* topic, std::array<char*, PENDING_MQTT_MESSAGE_MAX_TOPIC_LEVELS>& topicLevels, uint8_t& topicLevelsCount) {
-  if (strlen(topic) < _mqttRootTopicLength || strncmp(topic, _mqttRootTopic.get(), _mqttRootTopicLength) != 0) {
-    topicLevelsCount = 0;
-    return false;
-  }
-  char* afterBaseTopic = topic + _mqttRootTopicLength;
-
-  size_t levelsCount = 1;
-  const size_t afterBaseTopicLength = strlen(afterBaseTopic);
-  for (size_t i = 0; i < afterBaseTopicLength; i++) {
-    if (afterBaseTopic[i] == '/') levelsCount++;
-  }
-
-  if (levelsCount > PENDING_MQTT_MESSAGE_MAX_TOPIC_LEVELS) {
-    topicLevelsCount = 0;
-    return false;
-  }
-
-  const char* delimiter = "/";
-  uint8_t topicLevelIndex = 0;
-  char* saveptr = nullptr;
-
-  char* token = strtok_r(afterBaseTopic, delimiter, &saveptr);
-  while (token != nullptr) {
-    topicLevels[topicLevelIndex++] = token;
-
-    token = strtok_r(nullptr, delimiter, &saveptr);
-  }
-
-  topicLevelsCount = topicLevelIndex;
-  return true;
-}
-
-#endif
-
-
 
 bool HomieInternals::BootNormal::__handleBroadcasts(char * topic, char * payload, const espMqttClientTypes::MessageProperties & properties, size_t len, size_t index, size_t total, char* const* topicLevels, uint8_t topicLevelsCount) {
   if (

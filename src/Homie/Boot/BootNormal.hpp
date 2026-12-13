@@ -343,6 +343,7 @@ class BootNormal : public Boot {
   void _advertise();
   void _advertiseIdentity();
   void _advertiseFirmware();
+  void _publishStats();
   void _advertiseLegacyNode();
   void _advertiseLegacyProperty();
   void _subscribeBeforeReady();

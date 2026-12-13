@@ -23,6 +23,10 @@ struct BootNormal {
   bool __fillPayloadBuffer(std::unique_ptr<char[]>&, size_t&, const uint8_t*, size_t, size_t, size_t);
 #if HOMIE_PENDING_MQTT_MESSAGE_PREALLOCATED
   std::array<char, PENDING_MQTT_MESSAGE_MAX_PAYLOAD_LENGTH + 1> _mqttPreallocatedPayloadBuffer{};
+  static constexpr uint8_t PENDING_MQTT_MESSAGE_MAX_TOPIC_LEVELS = 4;
+  std::unique_ptr<char[]> _mqttRootTopic{new char[7]{"homie/"}};
+  size_t _mqttRootTopicLength = 6;
+  bool __splitTopicFixed(char*, std::array<char*, PENDING_MQTT_MESSAGE_MAX_TOPIC_LEVELS>&, uint8_t&);
   bool __fillPreallocatedPayloadBuffer(const uint8_t*, size_t, size_t, size_t);
 #endif
 };
@@ -87,4 +91,30 @@ void boundedPayload() {
   assert(buffer[1] == '\0');  // A valid message still works after rejection.
 }
 
-int main() { sleepAckSurvivesFullQueue(); boundedPayload(); }
+#if HOMIE_PENDING_MQTT_MESSAGE_PREALLOCATED
+void boundedTopicLevels() {
+  BootNormal b;
+  std::array<char*, BootNormal::PENDING_MQTT_MESSAGE_MAX_TOPIC_LEVELS> levels;
+  uint8_t count = 0;
+  char full[] = "homie/id/node/property/set";
+  assert(b.__splitTopicFixed(full, levels, count) && count == levels.size());
+  assert(strcmp(levels[0], "id") == 0 && strcmp(levels[3], "set") == 0);
+  char overflow[] = "homie/id/node/property/set/extra";
+  assert(!b.__splitTopicFixed(overflow, levels, count) && count == 0);
+  char other[] = "other/id/node";
+  assert(!b.__splitTopicFixed(other, levels, count) && count == 0);
+  char empty[] = "homie/";
+  assert(b.__splitTopicFixed(empty, levels, count) && count == 0);
+  char broadcast[] = "homie/$broadcast/update";
+  assert(b.__splitTopicFixed(broadcast, levels, count) && count == 2);
+  assert(strcmp(levels[1], "update") == 0);
+}
+#endif
+
+int main() {
+  sleepAckSurvivesFullQueue();
+  boundedPayload();
+#if HOMIE_PENDING_MQTT_MESSAGE_PREALLOCATED
+  boundedTopicLevels();
+#endif
+}

@@ -20,7 +20,8 @@ class Config {
   Config();
   bool load();
   inline const ConfigStruct& get() const;
-  char* getSafeConfigFile() const;
+  // Caller owns the returned buffer. Only the v5 advertisement supplies the runtime root.
+  char* getSafeConfigFile(const char* effectiveBaseTopic = nullptr) const;
   bool erase();
   bool setHomieBootModeOnNextBoot(HomieBootMode bootMode);
   HomieBootMode getHomieBootModeOnNextBoot();
@@ -41,6 +42,10 @@ class Config {
 
   bool _filesystemBegin();
   bool _loadFile(const char* path);
+  bool _parseConfig(char* buf);
+  bool _serializePatch(const char* patch, String& serialized);
+  bool _mergePatch(char* json, JsonObjectConst patch, String& serialized);
+  bool _storeConfig(const String& serialized);
   bool _mountSelectedFilesystem(bool formatOnFail);
   bool _filesystemIsErased();
   bool _ensureFilesystemDirectories();

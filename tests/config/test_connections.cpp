@@ -66,7 +66,9 @@ struct Config { bool writable = true; int writes = 0;
   void _patchJsonObject(JsonObject, JsonObjectConst);
   bool isValid() const { return _valid; }
   bool isStorageReady() const { return storageReady && !_recoveryFailed; }
-  char* getSafeConfigFile() const;
+  char* getSafeConfigFile(const char* effectiveBaseTopic = nullptr) const;
+  bool _serializePatch(const char*, String&);
+  bool _mergePatch(char*, JsonObjectConst, String&);
   bool write(JsonObject) { ++writes; return writable; }
 };
 const char* CONFIG_FILE_PATH = "config";
@@ -83,7 +85,6 @@ struct File {
 struct { String stored; bool readable = true; size_t maxRead = SIZE_MAX;
   File open(const char*, const char*) { File f; f.contents = stored; f.valid = readable; f.maxRead = maxRead; return f; }
 } HOMIE_FS;
-#include "../../src/Homie/ConfigJson.ipp"
 struct Interface {
   Mqtt mqtt; Config config; std::ostringstream logger; bool disable = false;
   static Interface& get() { static Interface i; return i; }
@@ -93,6 +94,7 @@ struct Interface {
 };
 struct ConfigValidationResult { bool valid = true; String reason; };
 namespace Validation { ConfigValidationResult validateConfig(JsonObject) { return {}; } }
+#include "../../src/Homie/ConfigJson.ipp"
 struct Response { String body; void addHeader(const char*, const char*) {} };
 struct AsyncWebServerRequest {
   String body, response; void* _tempObject; int code = 0;
@@ -147,6 +149,54 @@ void ready(BootConfig& b) {
 }
 int main() {
   {
+    reset(); auto& config = Interface::get().config;
+    // The two output slots must never raise the input limit.
+    const size_t fields = MAX_JSON_CONFIG_ARDUINOJSON_BUFFER_SIZE / JSON_OBJECT_SIZE(1);
+    DynamicJsonDocument doc(4096);
+    for (size_t i = 0; i < fields; ++i) doc["f" + std::to_string(i)] = i;
+    HOMIE_FS.stored.clear(); serializeJson(doc, HOMIE_FS.stored);
+    std::unique_ptr<char[]> payload(config.getSafeConfigFile("root/5/"));
+    assert(payload && !deserializeJson(doc, payload.get()));
+    assert(doc.size() == fields + 1 && doc["mqtt"]["effective_base_topic"] == "root/5/");
+    HOMIE_FS.stored.clear(); serializeJson(doc, HOMIE_FS.stored);
+    payload.reset(config.getSafeConfigFile()); assert(payload && String(payload.get()) == "{}");
+
+    for (const String& input : {String("[]"), String("{"), String(MAX_JSON_CONFIG_FILE_SIZE, ' ')}) {
+      HOMIE_FS.stored = input;
+      payload.reset(config.getSafeConfigFile("root/5/"));
+      assert(payload && String(payload.get()) == R"({"mqtt":{"effective_base_topic":"root/5/"}})");
+    }
+    HOMIE_FS.stored = R"({"name":"partial"}   )";
+    HOMIE_FS.maxRead = HOMIE_FS.stored.size() - 3;
+    payload.reset(config.getSafeConfigFile()); assert(payload && String(payload.get()) == "{}");
+    HOMIE_FS.maxRead = SIZE_MAX;
+  }
+  {
+    reset(); auto& config = Interface::get().config;
+    HOMIE_FS.stored = candidate;
+    String output;
+    assert(config._serializePatch(R"({"name":"New","mqtt":{"effective_base_topic":"old","auth":false}})", output));
+    // Both temporary JSON documents have been destroyed before the write.
+    DynamicJsonDocument merged(4096);
+    assert(!deserializeJson(merged, output));
+    assert(merged["name"] == "New" && merged["wifi"]["password"] == "secret");
+    assert(merged["mqtt"]["password"] == "secret" && merged["mqtt"]["auth"] == false);
+    assert(!merged["mqtt"].containsKey("effective_base_topic") && HOMIE_FS.stored == candidate);
+    output.clear();
+    HOMIE_FS.stored = R"({"a":{"b":{"keep":1,"remove":2}},"scalar":1,"array":[]})";
+    assert(config._serializePatch(R"({"a":{"b":{"remove":null,"add":3}},"scalar":{"key":4},"array":[5]})", output));
+    assert(!deserializeJson(merged, output));
+    assert(merged["a"]["b"]["keep"] == 1 && merged["a"]["b"]["add"] == 3);
+    assert(!merged["a"]["b"].containsKey("remove"));
+    assert(merged["scalar"]["key"] == 4 && merged["array"][0] == 5);
+    output.clear();
+    assert(!config._serializePatch("[]", output));
+    HOMIE_FS.maxRead = 3; assert(!config._serializePatch("{}", output)); HOMIE_FS.maxRead = SIZE_MAX;
+    HOMIE_FS.readable = false; assert(!config._serializePatch("{}", output)); HOMIE_FS.readable = true;
+    HOMIE_FS.stored = "[]"; assert(!config._serializePatch("{}", output));
+    assert(output.empty());
+  }
+  {
     // All optional groups together must still fit the next boot's bounded parser.
     reset(); DynamicJsonDocument full(4096); deserializeJson(full, candidate);
     full["device_stats_interval"] = 300;
@@ -163,6 +213,23 @@ int main() {
     StaticJsonDocument<MAX_JSON_CONFIG_ARDUINOJSON_BUFFER_SIZE> boot;
     assert(deserializeJson(boot, buffer) == DeserializationError::Ok);
     assert(boot["settings"].size() == 10 && boot["device_stats_interval"] == 300);
+
+    // Re-advertise a full config with a stale diagnostic and a maximum-length root.
+    auto& config = Interface::get().config;
+    HOMIE_FS.stored = text;
+    const String root = String(MAX_MQTT_BASE_TOPIC_LENGTH - 1, 'a') + "/5/";
+    std::unique_ptr<char[]> payload(config.getSafeConfigFile(root.c_str()));
+    DynamicJsonDocument advertised(4096);
+    assert(payload && !deserializeJson(advertised, payload.get()));
+    assert(advertised["mqtt"]["effective_base_topic"] == root);
+    assert(advertised["mqtt"]["base_topic"] == "homie/");
+    assert(advertised["settings"]["s9"] == 9 && advertised["device_id"] == "j4");
+    assert(!advertised["wifi"].containsKey("password"));
+    assert(!advertised["mqtt"].containsKey("username") && !advertised["mqtt"].containsKey("password"));
+    payload.reset(config.getSafeConfigFile());
+    assert(payload && !deserializeJson(advertised, payload.get()));
+    assert(!advertised["mqtt"].containsKey("effective_base_topic"));
+    assert(HOMIE_FS.stored == text);
 
     BootConfig b; AsyncWebServerRequest r(text); b._onConfigTestRequest(&r); assert(r.code == 202);
     b._loopConfigTest(); assert(WiFi.appliedIp == "192.0.2.10");
