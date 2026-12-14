@@ -183,7 +183,8 @@ build_flags =
   -D HOMIE_USE_LITTLEFS=1
 ```
 
-Already provisioned devices need one temporary OTA firmware:
+To migrate an existing SPIFFS configuration, use these options for one
+temporary OTA firmware build:
 
 ```ini
 board_build.filesystem = littlefs

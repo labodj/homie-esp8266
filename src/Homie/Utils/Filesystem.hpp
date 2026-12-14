@@ -21,8 +21,8 @@
 #endif
 
 namespace HomieInternals {
-// The ESP8266 core deprecates this volume, but existing installations need
-// the same instance for normal operation and for a non-formatting migration.
+// The ESP8266 core deprecates SPIFFS. Existing devices still need this volume
+// for normal operation and to read their configuration before migration.
 #ifdef ESP8266
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
