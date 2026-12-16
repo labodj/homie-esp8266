@@ -19,4 +19,4 @@ Values are encoded this way within the firmware binary:
 
 See the following script for a concrete use case:
 
-[![GitHub logo](../assets/github.png) firmware_parser.py](https://github.com/labodj/homie-esp8266/blob/develop/scripts/firmware_parser/firmware_parser.py)
+[![GitHub logo](../assets/github.webp) firmware_parser.py](https://github.com/labodj/homie-esp8266/blob/develop/scripts/firmware_parser/firmware_parser.py)

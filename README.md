@@ -49,7 +49,7 @@ lib_compat_mode = strict
 build_flags =
   -D EMC_ALLOW_NOT_CONNECTED_PUBLISH=0
 lib_deps =
-  labodj/homie-v5 @ ^4.1.8
+  labodj/homie-v5 @ ^4.2.0
 ```
 
 This example uses the 4 MiB ESP32 DevKit layout with two application slots for OTA.
@@ -68,7 +68,7 @@ build_flags =
   -D PIO_FRAMEWORK_ARDUINO_LWIP2_LOW_MEMORY
   -D EMC_ALLOW_NOT_CONNECTED_PUBLISH=0
 lib_deps =
-  labodj/homie-v5 @ ^4.1.8
+  labodj/homie-v5 @ ^4.2.0
 ```
 
 `PIO_FRAMEWORK_ARDUINO_LWIP2_LOW_MEMORY` is useful for reliable OTA behavior on
@@ -260,9 +260,11 @@ single-byte NUL representation required by Homie v5.
 
 ## Maintained Fork Notes
 
-Pull requests and branch pushes build representative board profiles. To exercise
-all configuration switches before merging, open **Actions → CI → Run workflow**
-and select the branch. Release tags always run the full matrix.
+Ordinary firmware changes exercise eight profiles covering ESP8266, ESP-01,
+ESP32, ESP32-C3, Arduino 2/3/4, LittleFS migration and Homie v5. Markdown-only
+changes build the documentation. To check all 25 profiles, including ESP32-C6,
+ESP32-S3 and the queue limits, open **Actions → CI → Run workflow** and select
+the branch. Release tags always run the full matrix.
 
 Some pages still preserve upstream wording for historical API behavior. For the
 maintained fork path today, start from the PlatformIO Registry package described
@@ -284,7 +286,7 @@ Fork-specific behavior covered by this repository includes:
   `$stats/mqttackdropped` and `$stats/mqttinbounddropped`
 
 [banner]:
-  https://raw.githubusercontent.com/labodj/homie-esp8266/develop/banner.png
+  https://raw.githubusercontent.com/labodj/homie-esp8266/develop/banner.webp
 [source-constants]:
   https://github.com/labodj/homie-esp8266/blob/develop/src/Homie/Constants.hpp
 [docs-site]: https://labodj.github.io/homie-esp8266/

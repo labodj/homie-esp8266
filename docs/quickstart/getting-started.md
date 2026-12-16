@@ -38,7 +38,7 @@ port with `platformio device list`, then run `platformio run --target upload --u
 with that port. Open the serial monitor at 115200 baud.
 
 !!! tip "LED"
-    ![Solid LED](../assets/led_solid.gif)
+    ![Solid LED](../assets/led_solid.webp)
     If you upload this sketch, you will notice the LED on the board will light
     on. This is because you are in `configuration` mode.
 
@@ -90,11 +90,11 @@ configuration, it reboots into `normal` mode and closes the hotspot and web serv
 When the device boots in `normal` mode, it will start blinking:
 
 !!! tip "LED"
-    ![Slowly blinking LED](../assets/led_wifi.gif)
+    ![Slowly blinking LED](../assets/led_wifi.webp)
     Slowly when connecting to the Wi-Fi
 
 !!! tip "LED"
-    ![Fast blinking LED](../assets/led_mqtt.gif)
+    ![Fast blinking LED](../assets/led_mqtt.webp)
     Faster when connecting to the MQTT broker
 
 This way, you can have quick feedback on what is going on. If both connections
@@ -120,7 +120,7 @@ runtime tasks:
 Now that we understand how Homie for ESP8266 works, let's create a useful
 sketch. We want to create a smart light.
 
-[![GitHub logo](../assets/github.png) LightOnOff.ino](https://github.com/labodj/homie-esp8266/blob/develop/examples/LightOnOff/LightOnOff.ino)
+[![GitHub logo](../assets/github.webp) LightOnOff.ino](https://github.com/labodj/homie-esp8266/blob/develop/examples/LightOnOff/LightOnOff.ino)
 
 Alright, step by step:
 
@@ -146,7 +146,7 @@ being able to send anything.
 
 Homie for ESP8266 provides a dedicated hook for that.
 
-[![GitHub logo](../assets/github.png) TemperatureSensor.ino](https://github.com/labodj/homie-esp8266/blob/develop/examples/TemperatureSensor/TemperatureSensor.ino)
+[![GitHub logo](../assets/github.webp) TemperatureSensor.ino](https://github.com/labodj/homie-esp8266/blob/develop/examples/TemperatureSensor/TemperatureSensor.ino)
 
 The sketch registers `Homie.setLoopFunction(loopHandler)`. In normal mode
 the handler checks elapsed time and publishes a simulated 22 °C on
@@ -164,7 +164,7 @@ maintained PlatformIO path.
 
 There is a YouTube video with instructions:
 
-[![YouTube logo](../assets/youtube.png) How to install Homie libraries on Arduino IDE](https://www.youtube.com/watch?v=bH3KfFfYUvg)
+[![YouTube logo](../assets/youtube.webp) How to install Homie libraries on Arduino IDE](https://www.youtube.com/watch?v=bH3KfFfYUvg)
 
 1. Download an upstream release archive compatible with your target environment
 

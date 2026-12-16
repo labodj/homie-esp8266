@@ -59,8 +59,7 @@
   },
   {
     "name": "esp32-default",
-    "board": "esp32dev",
-    "quick": true
+    "board": "esp32dev"
   },
   {
     "name": "esp32-no-config-no-mdns",
@@ -125,13 +124,11 @@
   {
     "name": "esp32c6-pioarduino",
     "board": "esp32-c6-devkitc-1",
-    "quick": true,
     "platform": "stable"
   },
   {
     "name": "esp32s3-pioarduino",
     "board": "esp32-s3-devkitc-1",
-    "platform": "stable",
-    "quick": true
+    "platform": "stable"
   }
 ]

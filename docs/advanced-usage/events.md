@@ -113,4 +113,4 @@ void setup() {
 
 See the following example for a concrete use case:
 
-[![GitHub logo](../assets/github.png) HookToEvents.ino](https://github.com/labodj/homie-esp8266/blob/develop/examples/HookToEvents/HookToEvents.ino)
+[![GitHub logo](../assets/github.webp) HookToEvents.ino](https://github.com/labodj/homie-esp8266/blob/develop/examples/HookToEvents/HookToEvents.ino)

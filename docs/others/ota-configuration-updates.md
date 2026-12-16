@@ -5,8 +5,8 @@ configuration and a compatible OTA entity is set up.
 
 The repository includes an OTA helper script:
 
-[![GitHub logo](../assets/github.png) ota_updater.py](https://github.com/labodj/homie-esp8266/blob/develop/scripts/ota_updater/ota_updater.py)
-[![GitHub logo](../assets/github.png) OTA updater README](https://github.com/labodj/homie-esp8266/blob/develop/scripts/ota_updater/README.md)
+[![GitHub logo](../assets/github.webp) ota_updater.py](https://github.com/labodj/homie-esp8266/blob/develop/scripts/ota_updater/ota_updater.py)
+[![GitHub logo](../assets/github.webp) OTA updater README](https://github.com/labodj/homie-esp8266/blob/develop/scripts/ota_updater/README.md)
 
 It works this way:
 

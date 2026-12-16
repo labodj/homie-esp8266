@@ -53,7 +53,8 @@ theme:
   palette:
     primary: red
     accent: red
-  logo: assets/logo.png
+  logo: assets/logo.webp
+  favicon: assets/logo.webp
   feature:
     tabs: true
 

@@ -7,6 +7,8 @@ The page works offline and is included in the firmware: no filesystem upload,
 external configurator or Internet connection is required.
 
 Enter the device name, device ID, Wi-Fi and MQTT details, and any firmware settings.
+Check the live state topic below the MQTT base. For example, on Homie v5 both
+`homie/` and `homie/5/` put device `hall` at `homie/5/hall/$state`.
 When replacing a device, enter its existing ID and disconnect the old device
 before saving to avoid two devices using the same MQTT identity.
 

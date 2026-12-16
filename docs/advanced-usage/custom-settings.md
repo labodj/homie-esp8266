@@ -77,4 +77,4 @@ From the example above, the compact payload is:
 
 See the following example for a concrete use case:
 
-[![GitHub logo](../assets/github.png) CustomSettings.ino](https://github.com/labodj/homie-esp8266/blob/develop/examples/CustomSettings/CustomSettings.ino)
+[![GitHub logo](../assets/github.webp) CustomSettings.ino](https://github.com/labodj/homie-esp8266/blob/develop/examples/CustomSettings/CustomSettings.ino)

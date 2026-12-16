@@ -35,4 +35,4 @@ to turn on led number 1.
 
 See the following example for a concrete use case:
 
-[![GitHub logo](../assets/github.png) LedStrip](https://github.com/labodj/homie-esp8266/blob/develop/examples/LedStrip/LedStrip.ino)
+[![GitHub logo](../assets/github.webp) LedStrip](https://github.com/labodj/homie-esp8266/blob/develop/examples/LedStrip/LedStrip.ino)

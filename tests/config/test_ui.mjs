@@ -423,3 +423,21 @@ test('advanced validation opens the panel, validates IPv4 and requires a primary
   el('dns2').value = ''; el('dns2').oninput(); assert.equal(el('dns1').required, false);
   el('advanced').oninvalid(); assert.equal(el('advanced').open, true);
 });
+
+test('the state topic preview matches the selected convention and never duplicates /5', async () => {
+  for (const version of [3, 4, 5]) {
+    const {el} = await fixture({device: {homie_convention_version: version, device_id: 'hall'}});
+    const segment = version === 5 ? '/5' : '';
+    assert.equal(el('topicPreview').textContent, 'State topic: homie' + segment + '/hall/$state');
+    el('deviceId').value = version === 5 ? '-new--id' : 'new--id';
+    el('deviceId').oninput();
+    for (const root of new Set(['home', 'home/', 'home' + segment, 'home' + segment + '/'])) {
+      el('baseTopic').value = root;
+      el('baseTopic').oninput();
+      assert.equal(el('topicPreview').textContent, 'State topic: home' + segment + '/' + el('deviceId').value + '/$state');
+    }
+    el('baseTopic').value = 'bad/root/';
+    el('baseTopic').oninput();
+    assert.match(el('topicPreview').textContent, /single root/);
+  }
+});

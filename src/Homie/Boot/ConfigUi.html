@@ -13,6 +13,7 @@ fieldset{min-width:0;border:0;padding:0;margin:0}#fields{display:grid;gap:1rem}.
 .sectionTitle{font-size:1rem;margin:0 0 .5rem}.grid{display:grid;gap:1rem}.row{display:grid;grid-template-columns:minmax(0,1fr) 6rem;gap:1rem}label{min-width:0;overflow-wrap:anywhere;display:block;margin:.75rem 0 .25rem;font-weight:600;font-size:.94rem}input,select,button{font:inherit;font-size:1rem}input:not([type=checkbox]),select{display:block;width:100%;min-width:0;min-height:2.9rem;margin-top:.35rem;padding:.65rem .8rem;font-weight:400;color:inherit;background:#fff;border:1px solid #7e9287;border-radius:.5rem}input::placeholder{color:#5e7167}input[type=checkbox]{width:1.15rem;height:1.15rem;margin:.15rem 0;flex:none}.check{display:flex;align-items:center;gap:.7rem;min-height:2.75rem;font-weight:400}.check input{order:-1}
 small,.hint{display:block;font-size:.82rem;line-height:1.5;color:#4b6057;margin:.4rem 0}.password{display:flex;align-items:stretch;gap:.4rem}.password input{flex:1}.password button{margin-top:.35rem;padding:.5rem .7rem}.password label{margin:0}
 button{min-height:2.8rem;border:1px solid #24594d;border-radius:.5rem;padding:.65rem 1rem;font-weight:600;color:#fff;background:#24594d;cursor:pointer}button.secondary{background:#fff;color:#24594d}button:disabled{opacity:.55;cursor:default}button:not(:disabled):hover{background:#183f36;color:#fff}:focus-visible{outline:3px solid #b5680b;outline-offset:3px}#scan{margin-top:.6rem}#credentials{margin-top:.5rem;padding-left:1rem;border-left:2px solid #ced6ce}
+#topicPreview{display:block;overflow-wrap:anywhere;font-family:monospace}
 #info{font-size:.85rem;color:#456056;overflow-wrap:anywhere}#result{margin:1rem 0 0;border-radius:.65rem;padding:1rem;background:#eaf2ec;white-space:pre-wrap;overflow-wrap:anywhere}#result:empty{display:none}[role=alert]{color:#8e2424!important}#result[role=alert]{background:#fff0ed}.actions p{font-size:.9rem;color:#4b6057}.actions button{width:100%;margin-top:.5rem}details{font-size:.85rem;color:#4b6057;margin:.75rem 0}summary{cursor:pointer;min-height:2.75rem;display:list-item;align-content:center}#advanced{margin:0;font-size:1rem}#advanced>summary{font-weight:600}footer{font-size:.8rem;color:#4b6057;margin:1rem .2rem}noscript{display:block;padding:1rem;background:#fff0ed}
 @media(min-width:48rem){.grid{grid-template-columns:1fr 1fr}.identity{display:grid;grid-template-columns:1fr 1fr;gap:1rem}.actions button{width:auto;min-width:16rem}}
 @media(forced-colors:active){button,input,select{border:1px solid ButtonText}:focus-visible{outline-color:Highlight}}
@@ -53,8 +54,9 @@ button{min-height:2.8rem;border:1px solid #24594d;border-radius:.5rem;padding:.6
 <label for="host">Broker address<input id="host" name="host" maxlength="255" placeholder="192.168.1.10" inputmode="url" autocapitalize="none" spellcheck="false" required></label>
 <label for="port">Port<input id="port" name="port" type="number" min="1" max="65535" value="1883" inputmode="numeric" required></label>
 </div>
-<label for="baseTopic">Base topic<input id="baseTopic" name="base_topic" maxlength="48" value="homie/" autocapitalize="none" spellcheck="false" aria-describedby="topicHelp" required></label>
+<label for="baseTopic">Base topic<input id="baseTopic" name="base_topic" maxlength="48" value="homie/" autocapitalize="none" spellcheck="false" aria-describedby="topicHelp topicPreview" required></label>
 <small id="topicHelp">Keep the topic used by your other devices. The default is homie/.</small>
+<output id="topicPreview" for="baseTopic deviceId" aria-live="polite"></output>
 <label class="check"><input id="auth" type="checkbox" aria-controls="credentials" aria-expanded="false"> Broker requires a username and password</label>
 <fieldset id="credentials" disabled hidden><legend>Broker credentials</legend>
 <label for="username">Username<input id="username" name="username" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="mqttHelp"></label>
@@ -137,6 +139,16 @@ function showError(target, error) {
   el(target).textContent = error.name === 'AbortError'
     ? 'Device did not respond. Stay connected to its hotspot and try again.' : error.message;
 }
+function previewTopic(v5) {
+  const base = el('baseTopic');
+  const id = el('deviceId');
+  const valid = input => new RegExp('^(?:' + input.pattern + ')$').test(input.value);
+  const root = base.value.replace(/\/$/, '');
+  const version = v5 && !root.endsWith('/5') ? '/5' : '';
+  el('topicPreview').textContent = !valid(base) ? 'Use a single root such as homie/.' :
+    !valid(id) ? 'Check the device ID.' : 'State topic: ' + root + version + '/' + id.value + '/$state';
+}
+
 async function loadDevice() {
   el('setup').hidden = true;
   el('fields').disabled = true;
@@ -171,8 +183,11 @@ async function loadDevice() {
     }
     el('settingsGroup').hidden = settings.length === 0;
     el('deviceId').value = (stored && stored.device_id) || device.device_id || device.hardware_device_id;
-    el('deviceId').pattern = device.homie_convention_version === 5
+    const v5 = device.homie_convention_version === 5;
+    el('deviceId').pattern = v5
       ? '[a-z0-9\\-]+' : '[a-z0-9]([a-z0-9\\-]*[a-z0-9])?';
+    el('baseTopic').pattern = el('deviceId').pattern + (v5 ? '(/5)?' : '') + '/?';
+    el('deviceId').oninput = el('baseTopic').oninput = () => previewTopic(v5);
     if (stored) {
       el('name').value = stored.name || '';
       el('ssid').value = stored.wifi.ssid;
@@ -185,6 +200,7 @@ async function loadDevice() {
       el('wifiHelp').textContent = 'Leave empty to keep the stored password. For an open network, select the checkbox below.';
       el('mqttHelp').textContent = 'Leave credentials empty to keep the stored values. Enter only the values you want to replace.';
     }
+    previewTopic(v5);
     const wifi = stored ? stored.wifi : {};
     el('useStatic').checked = !!wifi.ip;
     for (const field of addressFields) el(field).value = wifi[field] || '';

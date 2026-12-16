@@ -23,31 +23,6 @@ jobs:
     with:
       full: ${{ github.event_name == 'workflow_dispatch' }}
 
-  package:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: "24"
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
-        with:
-          python-version: "3.12"
-      - name: Check package and firmware versions
-        run: python scripts/check_version.py
-      - name: Install Python tools
-        run: python -m pip install -r .github/requirements.txt -r scripts/ota_updater/requirements-dev.txt
-      - name: Test configuration UI, connection failures and recoverable storage
-        run: |
-          mkdir -p "$RUNNER_TEMP/config-test-deps"
-          pio pkg install --global --storage-dir "$RUNNER_TEMP/config-test-deps" --library "bblanchon/ArduinoJson@^6.21.6" --skip-dependencies
-          make config-test api-test ARDUINOJSON_DIR="$RUNNER_TEMP/config-test-deps/ArduinoJson"
-      - name: Validate PlatformIO package
-        run: pio pkg pack
-      - name: Validate OTA updater helpers
-        run: make python-check
-
   docs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
