@@ -1,21 +1,17 @@
 <h1 align="center">Homie for ESP8266 and ESP32</h1>
 
 <p align="center">
-  <a href="https://homieiot.github.io/">
-    <img width="147" height="45" alt="Works with MQTT Homie" src="https://homieiot.github.io/img/works-with-homie.svg">
-  </a>
+  <a href="https://homieiot.github.io/"><img
+    width="147" height="45" alt="Works with MQTT Homie" src="https://homieiot.github.io/img/works-with-homie.svg"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/labodj/homie-esp8266/actions/workflows/ci.yml">
-    <img alt="CI" src="https://github.com/labodj/homie-esp8266/actions/workflows/ci.yml/badge.svg?branch=develop">
-  </a>
-  <a href="https://github.com/labodj/homie-esp8266/releases/latest">
-    <img alt="Latest Release" src="https://img.shields.io/github/v/release/labodj/homie-esp8266?display_name=tag&amp;sort=semver">
-  </a>
-  <a href="https://github.com/labodj/homie-esp8266/blob/develop/LICENSE">
-    <img alt="License" src="https://img.shields.io/github/license/labodj/homie-esp8266.svg">
-  </a>
+  <a href="https://github.com/labodj/homie-esp8266/actions/workflows/ci.yml"><img
+    alt="CI" src="https://github.com/labodj/homie-esp8266/actions/workflows/ci.yml/badge.svg?branch=develop"></a>
+  <a href="https://github.com/labodj/homie-esp8266/releases/latest"><img
+    alt="Latest Release" src="https://img.shields.io/github/v/release/labodj/homie-esp8266?display_name=tag&amp;sort=semver"></a>
+  <a href="https://github.com/labodj/homie-esp8266/blob/develop/LICENSE"><img
+    alt="License" src="https://img.shields.io/github/license/labodj/homie-esp8266.svg"></a>
 </p>
 
 **Give your ESP8266 or ESP32 a way to describe its sensors and switches.**
