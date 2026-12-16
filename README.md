@@ -1,29 +1,32 @@
-# Homie for ESP8266 / ESP32
+# Homie for ESP8266 and ESP32
 
-[![CI](https://github.com/labodj/homie-esp8266/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/labodj/homie-esp8266/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/labodj/homie-esp8266?display_name=tag&sort=semver)](https://github.com/labodj/homie-esp8266/releases/latest)
-[![License](https://img.shields.io/github/license/labodj/homie-esp8266.svg)](https://github.com/labodj/homie-esp8266/blob/develop/LICENSE)
+This Arduino library gives an ESP8266 or ESP32 a way to describe its sensors and
+switches to other software over Wi-Fi. For example, a light switch can tell an
+app its name, whether it is on and where to send a command.
 
-![homie-esp8266 banner][banner]
+The library handles the network connection and publishes those descriptions over
+MQTT using the [Homie convention](https://github.com/homieiot/convention).
+Your sketch decides what happens when a command arrives.
 
-Use this Arduino library to connect an ESP8266 or ESP32 to Wi-Fi and describe its
-sensors and switches over MQTT using the [Homie convention](https://github.com/homieiot/convention).
-Install `labodj/homie-v5` from the PlatformIO Registry. The package name and the
-MQTT convention are separate choices:
+**[Set up PlatformIO](#using-with-platformio)** ·
+[Build a light switch](#build-your-first-sketch) ·
+[Browse the documentation](#documentation)
+
+![Homie for ESP8266 and ESP32][banner]
+
+## Download
+
+Install `labodj/homie-v5` from the PlatformIO Registry. The library defaults
+to Homie 3. To use Homie 4 or 5, add the matching line to `build_flags` in
+your project's `platformio.ini`.
 
 | Build setting | Convention advertised | Default device topic |
 | --- | --- | --- |
 | Default | Homie 3.0.1 | `homie/<device-id>` |
-| `HOMIE_CONVENTION_VERSION=4` | Homie 4.0.0 | `homie/<device-id>` |
-| `HOMIE_CONVENTION_VERSION=5` | Homie 5.0 | `homie/5/<device-id>` |
+| `-D HOMIE_CONVENTION_VERSION=4` | Homie 4.0.0 | `homie/<device-id>` |
+| `-D HOMIE_CONVENTION_VERSION=5` | Homie 5.0 | `homie/5/<device-id>` |
 
-[![works with MQTT Homie](https://homieiot.github.io/img/works-with-homie.svg "works with MQTT Homie")](https://homieiot.github.io/)
-
-## Download
-
-The `develop` branch is the maintained development line of the fork. For
-released builds, install the `labodj/homie-v5` PlatformIO Registry package. Use
-a git dependency only when testing unreleased changes.
+Use the `develop` branch only when testing unreleased changes.
 
 ## Using with PlatformIO
 
@@ -107,6 +110,12 @@ client's offline outbox. The asynchronous client does not support MQTT TLS;
 configurations with `mqtt.ssl=true` are rejected explicitly.
 
 ## Documentation
+
+[![works with MQTT Homie](https://homieiot.github.io/img/works-with-homie.svg "works with MQTT Homie")](https://homieiot.github.io/)
+
+[![CI](https://github.com/labodj/homie-esp8266/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/labodj/homie-esp8266/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/labodj/homie-esp8266?display_name=tag&sort=semver)](https://github.com/labodj/homie-esp8266/releases/latest)
+[![License](https://img.shields.io/github/license/labodj/homie-esp8266.svg)](https://github.com/labodj/homie-esp8266/blob/develop/LICENSE)
 
 Fork documentation is published at the [maintained fork site][docs-site].
 
