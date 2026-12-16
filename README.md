@@ -1,8 +1,26 @@
-# Homie for ESP8266 and ESP32
+<h1 align="center">Homie for ESP8266 and ESP32</h1>
 
-This Arduino library gives an ESP8266 or ESP32 a way to describe its sensors and
-switches to other software over Wi-Fi. For example, a light switch can tell an
-app its name, whether it is on and where to send a command.
+<p align="center">
+  <a href="https://homieiot.github.io/">
+    <img width="147" height="45" alt="Works with MQTT Homie" src="https://homieiot.github.io/img/works-with-homie.svg">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/labodj/homie-esp8266/actions/workflows/ci.yml">
+    <img alt="CI" src="https://github.com/labodj/homie-esp8266/actions/workflows/ci.yml/badge.svg?branch=develop">
+  </a>
+  <a href="https://github.com/labodj/homie-esp8266/releases/latest">
+    <img alt="Latest Release" src="https://img.shields.io/github/v/release/labodj/homie-esp8266?display_name=tag&amp;sort=semver">
+  </a>
+  <a href="https://github.com/labodj/homie-esp8266/blob/develop/LICENSE">
+    <img alt="License" src="https://img.shields.io/github/license/labodj/homie-esp8266.svg">
+  </a>
+</p>
+
+**Give your ESP8266 or ESP32 a way to describe its sensors and switches.**
+A light switch can tell an app its name, whether it is on and where to send
+a command.
 
 The library handles the network connection and publishes those descriptions over
 MQTT using the [Homie convention](https://github.com/homieiot/convention).
@@ -110,12 +128,6 @@ client's offline outbox. The asynchronous client does not support MQTT TLS;
 configurations with `mqtt.ssl=true` are rejected explicitly.
 
 ## Documentation
-
-[![works with MQTT Homie](https://homieiot.github.io/img/works-with-homie.svg "works with MQTT Homie")](https://homieiot.github.io/)
-
-[![CI](https://github.com/labodj/homie-esp8266/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/labodj/homie-esp8266/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/labodj/homie-esp8266?display_name=tag&sort=semver)](https://github.com/labodj/homie-esp8266/releases/latest)
-[![License](https://img.shields.io/github/license/labodj/homie-esp8266.svg)](https://github.com/labodj/homie-esp8266/blob/develop/LICENSE)
 
 Fork documentation is published at the [maintained fork site][docs-site].
 

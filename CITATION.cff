@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "If you use Homie for ESP8266 and ESP32 in your work, please cite this release."
+title: "Homie for ESP8266 and ESP32"
+type: software
+version: "4.2.0"
+date-released: "2026-12-16"
+authors:
+  - family-names: "Roger"
+    given-names: "Marvin"
+  - family-names: "Hubbertz"
+    given-names: "Ian"
+  - family-names: "Labardi"
+    given-names: "Jacopo"
+repository-code: "https://github.com/labodj/homie-esp8266"
+license: "MIT"
+repository-artifact: "https://registry.platformio.org/libraries/labodj/homie-v5"
+abstract: >-
+  Maintained fork of the Homie Arduino framework for ESP8266 and ESP32. It implements
+  device descriptions and messaging for Homie 3, 4 and 5 over MQTT and includes
+  network provisioning and over-the-air updates.
+keywords:
+  - Homie
+  - MQTT
+  - Arduino
+  - ESP8266
+  - ESP32
+  - PlatformIO
+  - embedded systems
