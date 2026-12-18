@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use Homie for ESP8266 and ESP32 in your work, please cite this release."
 title: "Homie for ESP8266 and ESP32"
 type: software
-version: "4.2.0"
-date-released: "2026-12-16"
+version: "4.2.1"
+date-released: "2026-12-18"
 authors:
   - family-names: "Roger"
     given-names: "Marvin"

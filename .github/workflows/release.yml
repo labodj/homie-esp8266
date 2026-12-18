@@ -80,6 +80,10 @@ jobs:
               --latest
               --fail-on-no-commits
             )
+            notes=".github/releases/$GITHUB_REF_NAME.md"
+            if [[ -f "$notes" ]]; then
+              args+=(--notes-file "$notes")
+            fi
             if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
               args+=(--prerelease)
             fi

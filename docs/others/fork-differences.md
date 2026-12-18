@@ -40,7 +40,7 @@ board = esp32dev
 framework = arduino
 lib_compat_mode = strict
 lib_deps =
-  labodj/homie-v5 @ ^4.2.0
+  labodj/homie-v5 @ ^4.2.1
 ```
 
 Dependency metadata has been updated so PlatformIO can resolve ESP8266 and ESP32
@@ -289,7 +289,5 @@ The fork publishes the standard Homie statistics plus these retained topics:
 
 ## Documentation status
 
-Some legacy pages still intentionally preserve upstream wording for historical
-API behavior. When a behavior is fork-specific, prefer this page, the
-PlatformIO/PioArduino quickstart, the compiler-flags page, and the
-implementation specifics page in this repository.
+For fork-specific behavior, see this page, the PlatformIO/PioArduino quickstart,
+the compiler-flags page and the implementation specifics page in this repository.

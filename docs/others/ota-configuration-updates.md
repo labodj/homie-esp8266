@@ -62,9 +62,8 @@ belong to an earlier transfer and cannot confirm or reject a new upload. Live
 status messages are still processed, and success is verified using the firmware
 checksum after the device returns online.
 
-Older installed firmware does not gain the recovery fix until it is updated.
-If its updater is already stuck, a reboot or serial flash may still be necessary
-to install the corrected firmware. This does not justify a factory reset.
+If an updater is stuck, a reboot or a serial flash may be necessary to recover.
+Keep the device configuration intact. A factory reset is unnecessary.
 
 ### Development tests
 

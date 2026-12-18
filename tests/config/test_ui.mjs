@@ -441,3 +441,17 @@ test('the state topic preview matches the selected convention and never duplicat
     assert.match(el('topicPreview').textContent, /single root/);
   }
 });
+
+test('the uniqueness check belongs to the confirmed Device ID', async () => {
+  const {el, calls, submit} = await fixture();
+  el('baseTopic').oninput();
+  assert.equal(el('uniqueId').checked, true);
+  el('deviceId').value = 'another-bridge';
+  el('deviceId').oninput();
+  assert.equal(el('uniqueId').checked, false);
+  await submit();
+  assert.equal(calls.some(c => c.path === '/config/test'), false);
+  el('uniqueId').checked = true;
+  await submit();
+  assert.equal(calls.find(c => c.path === '/config/test').body.device_id, 'another-bridge');
+});

@@ -66,7 +66,7 @@ lib_compat_mode = strict
 build_flags =
   -D EMC_ALLOW_NOT_CONNECTED_PUBLISH=0
 lib_deps =
-  labodj/homie-v5 @ ^4.2.0
+  labodj/homie-v5 @ ^4.2.1
 ```
 
 This example uses the 4 MiB ESP32 DevKit layout with two application slots for OTA.
@@ -85,7 +85,7 @@ build_flags =
   -D PIO_FRAMEWORK_ARDUINO_LWIP2_LOW_MEMORY
   -D EMC_ALLOW_NOT_CONNECTED_PUBLISH=0
 lib_deps =
-  labodj/homie-v5 @ ^4.2.0
+  labodj/homie-v5 @ ^4.2.1
 ```
 
 `PIO_FRAMEWORK_ARDUINO_LWIP2_LOW_MEMORY` is useful for reliable OTA behavior on
@@ -118,10 +118,9 @@ dependency resolution is repeatable and includes the post-1.7.3 long-topic
 parser fix. The client directly supports the maintained ESP32Async transports
 used by current ESP8266 and ESP32 Arduino toolchains.
 
-`EMC_ALLOW_NOT_CONNECTED_PUBLISH=0` preserves Homie's previous contract: a
-publish attempted while disconnected fails instead of entering the MQTT
-client's offline outbox. The asynchronous client does not support MQTT TLS;
-configurations with `mqtt.ssl=true` are rejected explicitly.
+With `EMC_ALLOW_NOT_CONNECTED_PUBLISH=0`, a publish attempted while
+disconnected fails immediately. The client keeps no offline outbox.
+The asynchronous client rejects `mqtt.ssl=true` because it lacks MQTT TLS support.
 
 ## Documentation
 
@@ -198,8 +197,7 @@ heap allocation in the async MQTT callback path; messages exceeding the
 configured topic, payload or topic-level limits are rejected and counted as
 inbound drops.
 
-Storage defaults to SPIFFS for backward compatibility. LittleFS can be enabled
-explicitly:
+Storage defaults to SPIFFS. To select LittleFS, use the following build settings.
 
 ```ini
 board_build.filesystem = littlefs
@@ -243,11 +241,9 @@ official legacy firmware and stats extensions so the existing `$fw`, `$mac`,
 `$localip` and `$stats` topics remain documented by the Homie v4 ecosystem.
 Device, node and property IDs must use lowercase letters, digits and hyphens.
 Range nodes are not advertised in Homie v4 mode because Homie v4 has no core
-range-node model. Older sketches that omitted property names or datatypes still
-advertise through conservative fallbacks; invalid datatypes and `enum`/`color`
-properties without the required format are advertised as `string`. Production
-firmware should still set `setName()`, `setDatatype()` and `setFormat()`
-explicitly where controller discovery depends on them.
+range-node model. Set `setName()`, `setDatatype()` and `setFormat()` explicitly
+for discovery. Invalid datatypes and `enum` or `color` properties without the
+required format are advertised as `string`.
 
 To opt into Homie 5.0 discovery metadata, build with:
 
@@ -257,10 +253,10 @@ build_flags =
 ```
 
 Homie v5 mode publishes under `homie/5/<device-id>` by default and uses a
-retained `$description` JSON document for discovery. The historical OTA,
-configuration, firmware and statistics topics remain available as the declared
-fork extension `io.github.labodj.esp-runtime`. Device, node and property IDs
-must be valid Homie v5 IDs: lowercase letters, digits and hyphens. Non-retained
+retained `$description` JSON document for discovery. The OTA, configuration,
+firmware and statistics topics are part of the fork extension
+`io.github.labodj.esp-runtime`. Device, node and property IDs accept only
+lowercase letters, digits and hyphens in Homie v5. Non-retained
 property publishes use QoS 0, and empty string property values are sent with the
 single-byte NUL representation required by Homie v5.
 
@@ -277,15 +273,12 @@ single-byte NUL representation required by Homie v5.
 
 ## Maintained Fork Notes
 
-Ordinary firmware changes exercise eight profiles covering ESP8266, ESP-01,
-ESP32, ESP32-C3, Arduino 2/3/4, LittleFS migration and Homie v5. Markdown-only
-changes build the documentation. To check all 25 profiles, including ESP32-C6,
-ESP32-S3 and the queue limits, open **Actions → CI → Run workflow** and select
-the branch. Release tags always run the full matrix.
-
-Some pages still preserve upstream wording for historical API behavior. For the
-maintained fork path today, start from the PlatformIO Registry package described
-above and the fork-specific pages linked from this README.
+Changes confined to tests, the OTA updater, Blinker, Logger, the portal UI
+or utilities exercise eight profiles covering ESP8266, ESP-01, ESP32, ESP32-C3,
+Arduino 2/3/4, LittleFS migration and Homie v5. Documentation-only changes skip
+firmware builds. Other changes, including BootNormal, run all 25 profiles.
+Open **Actions → CI → Run workflow** to check all profiles, including ESP32-C6,
+ESP32-S3 and the queue limits. Release tags always run the full matrix.
 
 Fork-specific behavior covered by this repository includes:
 

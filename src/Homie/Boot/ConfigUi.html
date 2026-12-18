@@ -187,7 +187,11 @@ async function loadDevice() {
     el('deviceId').pattern = v5
       ? '[a-z0-9\\-]+' : '[a-z0-9]([a-z0-9\\-]*[a-z0-9])?';
     el('baseTopic').pattern = el('deviceId').pattern + (v5 ? '(/5)?' : '') + '/?';
-    el('deviceId').oninput = el('baseTopic').oninput = () => previewTopic(v5);
+    el('deviceId').oninput = () => {
+      el('uniqueId').checked = false;
+      previewTopic(v5);
+    };
+    el('baseTopic').oninput = () => previewTopic(v5);
     if (stored) {
       el('name').value = stored.name || '';
       el('ssid').value = stored.wifi.ssid;
