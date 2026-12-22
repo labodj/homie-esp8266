@@ -1,0 +1,31 @@
+/* Keep red links and controls legible on both backgrounds. */
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #b51e2d;
+  --md-accent-fg-color: #9e1825;
+  --md-typeset-a-color: #b51e2d;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #ff9393;
+  --md-accent-fg-color: #ffb4b4;
+  --md-typeset-a-color: #ff9393;
+}
+
+.md-typeset p:has(> .md-button) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.md-typeset .md-button {
+  color: var(--md-default-fg-color);
+}
+
+.md-typeset .md-button.md-button--primary {
+  background-color: #b51e2d;
+  color: white;
+}
+
+.md-typeset .md-button.md-button--primary:is(:hover, :focus) {
+  background-color: #921622;
+}

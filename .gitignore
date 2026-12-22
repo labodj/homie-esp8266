@@ -1,5 +1,6 @@
-# Output of mkdocs
+# Generated documentation
 /site/
+/.cache/
 
 # Output of PlatformIO package builds
 Homie-*.tar.gz

@@ -1,6 +1,6 @@
 PYTHON ?= python3
 MARKDOWNLINT ?= npx --yes markdownlint-cli2@0.25.0
-PYTHON_CHECK_FILES := scripts/homie_ota.py scripts/ota_updater/ota_updater.py scripts/ota_updater/test_ota_updater.py tools/generate_config_ui.py tests/config/test_ui_asset.py
+PYTHON_CHECK_FILES := tools/check_docs.py scripts/homie_ota.py scripts/ota_updater/ota_updater.py scripts/ota_updater/test_ota_updater.py tools/generate_config_ui.py tests/config/test_ui_asset.py
 OTA_CORE_DIR ?= $(HOME)/.platformio/packages/framework-arduinoespressif32/cores/esp32
 MQTT_CLIENT_DIR ?=
 ARDUINOJSON_DIR ?=
@@ -142,7 +142,8 @@ docs-fix:
 	$(MARKDOWNLINT) --fix "docs/**/*.md" README.md
 
 docs-build:
-	$(PYTHON) -m mkdocs build --strict
+	$(PYTHON) -m zensical build --clean --strict
+	$(PYTHON) tools/check_docs.py
 
 docs-check: docs-lint docs-build
 

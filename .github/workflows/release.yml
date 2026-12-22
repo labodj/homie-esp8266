@@ -58,7 +58,7 @@ jobs:
         run: |
           python -m json.tool library.json >/dev/null
           make python-check
-          mkdocs build --strict
+          make docs-build
           package_version="$(python -c 'import json, pathlib; print(json.loads(pathlib.Path("library.json").read_text(encoding="utf-8"))["version"])')"
           mkdir -p dist
           pio pkg pack -o "dist/homie-v5-${package_version}.tar.gz" .
