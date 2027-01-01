@@ -271,6 +271,14 @@ single-byte NUL representation required by Homie v5.
 - [Magic bytes][docs-magic-bytes]
 - [Example Arduino sketches][examples]
 
+## Verify a download
+
+For an immutable [release](https://github.com/labodj/homie-esp8266/releases),
+follow **Verify the download** in its notes before using the file.
+The commands check the attached Homie library against the tag, source commit
+and release workflow. CI compares every packaged file with a clean
+PlatformIO installation.
+
 ## Maintained Fork Notes
 
 Changes confined to tests, the OTA updater, Blinker, Logger, the portal UI

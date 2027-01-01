@@ -8,28 +8,21 @@ on:
 permissions:
   contents: read
 
-env:
-  PLATFORMIO_PACKAGE_OWNER: ${{ vars.PLATFORMIO_PACKAGE_OWNER }}
-  PLATFORMIO_PACKAGE_NAME: homie-v5
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
   platformio:
-    permissions:
-      contents: read
     uses: ./.github/workflows/platformio.yml
 
-  release:
-    permissions:
-      contents: write
-    timeout-minutes: 20
-    needs: platformio
+  package:
     runs-on: ubuntu-latest
-    concurrency:
-      group: release-${{ github.ref_name }}
-      cancel-in-progress: false
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
           fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -62,62 +55,53 @@ jobs:
           package_version="$(python -c 'import json, pathlib; print(json.loads(pathlib.Path("library.json").read_text(encoding="utf-8"))["version"])')"
           mkdir -p dist
           pio pkg pack -o "dist/homie-v5-${package_version}.tar.gz" .
-      - name: Create GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          shopt -s nullglob
-          assets=(dist/*.tar.gz dist/*.zip)
 
-          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
-            gh release upload "${GITHUB_REF_NAME}" "${assets[@]}" --clobber
-          else
-            args=(
-              "${GITHUB_REF_NAME}"
-              --title "${GITHUB_REF_NAME}"
-              --verify-tag
-              --generate-notes
-              --latest
-              --fail-on-no-commits
-            )
-            notes=".github/releases/$GITHUB_REF_NAME.md"
-            if [[ -f "$notes" ]]; then
-              args+=(--notes-file "$notes")
-            fi
-            if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
-              args+=(--prerelease)
-            fi
-            gh release create "${args[@]}" "${assets[@]}"
-          fi
-      - name: Publish to PlatformIO Registry
-        env:
-          PLATFORMIO_AUTH_TOKEN: ${{ secrets.PLATFORMIO_AUTH_TOKEN }}
-        run: |
-          shopt -s nullglob
-          packages=(dist/*.tar.gz)
-          if [ "${#packages[@]}" -ne 1 ]; then
-            echo "::error::Expected exactly one PlatformIO package archive in dist/"
-            exit 1
-          fi
+      - name: Save tested release files
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: platformio-package
+          path: dist/*.tar.gz
+          if-no-files-found: error
 
-          account_username="$(pio account show --json-output | python -c 'import json, sys; print(json.load(sys.stdin)["profile"]["username"])')"
-          package_owner="${PLATFORMIO_PACKAGE_OWNER:-${account_username}}"
-          package_version="$(python -c 'import json, pathlib; print(json.loads(pathlib.Path("library.json").read_text(encoding="utf-8"))["version"])')"
-          package_ref="${package_owner}/${PLATFORMIO_PACKAGE_NAME}@${package_version}"
+  release:
+    name: Publish verified release
+    needs: [platformio, package]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
-          if pio pkg show "${package_ref}" >/dev/null 2>&1; then
-            echo "PlatformIO package ${package_ref} already exists; skipping publish."
-            exit 0
-          fi
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.12"
 
-          if [ -z "${PLATFORMIO_AUTH_TOKEN}" ]; then
-            echo "::error::Set the PLATFORMIO_AUTH_TOKEN repository secret before publishing ${package_ref}."
-            exit 1
-          fi
+      - name: Install PlatformIO
+        run: python3 -m pip install -r .github/requirements.txt
 
-          publish_args=("${packages[0]}" --type library --no-interactive)
-          if [ -n "${PLATFORMIO_PACKAGE_OWNER}" ]; then
-            publish_args+=(--owner "${PLATFORMIO_PACKAGE_OWNER}")
-          fi
+      - name: Download platformio-package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: platformio-package
+          path: ${{ runner.temp }}/release-assets
+          digest-mismatch: error
 
-          pio pkg publish "${publish_args[@]}"
+      - name: Attest the tested files and publish the complete draft
+        uses: labodj/labo-smart-home/.github/actions/release@9dfe621cb56b075b5017145dd054048b6549fc8e
+        with:
+          files: homie-v5-{version}.tar.gz
+          require-signatures: ${{ vars.LSH_REQUIRE_SIGNATURES }}
+          registry: platformio
+          platformio-token: ${{ secrets.PLATFORMIO_AUTH_TOKEN }}
+          platformio-owner: ${{ vars.PLATFORMIO_PACKAGE_OWNER }}
+          branch-workflow: ci.yml
